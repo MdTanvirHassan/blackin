@@ -13,6 +13,7 @@ use App\Http\Controllers\BrandController;
 use App\Http\Controllers\BusinessSettingsController;
 use App\Http\Controllers\CarrierController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CinematicShowcaseController;
 use App\Http\Controllers\CityController;
 use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\ContactController;
@@ -61,6 +62,7 @@ use App\Http\Controllers\WebsiteController;
 use App\Http\Controllers\ZoneController;
 use App\Http\Controllers\Cybersource\CybersourceSettingController;
 use App\Http\Controllers\ElementController;
+use App\Http\Controllers\SqlUpdateController;
 
 /*
   |--------------------------------------------------------------------------
@@ -79,6 +81,12 @@ Route::controller(UpdateController::class)->group(function () {
     Route::get('/update/step2', 'step2')->name('update.step2');
     Route::get('/update/step3', 'step3')->name('update.step3');
     Route::post('/purchase_code', 'purchase_code')->name('update.code');
+});
+
+// Admin-only database migration manager
+Route::group(['middleware' => ['auth', 'admin', 'prevent-back-history']], function () {
+    Route::get('/sql_update', [SqlUpdateController::class, 'index'])->name('sql_update.index');
+    Route::post('/sql_update/apply', [SqlUpdateController::class, 'apply'])->name('sql_update.apply');
 });
 
 Route::get('/admin', [AdminController::class, 'admin_dashboard'])->name('admin.dashboard')->middleware(['auth', 'admin', 'prevent-back-history']);
@@ -394,6 +402,9 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin', 'prevent-ba
             Route::get('/authentication-layout-settings', 'authentication_layout_settings')->name('website.authentication-layout-settings');
             Route::get('/pages', 'pages')->name('website.pages');
         });
+
+        // Cinematic product showcase (per category content)
+        Route::post('/cinematic-showcase/update', [CinematicShowcaseController::class, 'update'])->name('cinematic_showcase.update');
 
         // Custom Page
         Route::resource('custom-pages', PageController::class);

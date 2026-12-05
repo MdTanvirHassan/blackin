@@ -57,6 +57,13 @@
 							{{ translate('Featured Categories') }}
 						</a>
 					</li>
+					<!-- Cinematic Product Showcase -->
+					<li class="nav-item">
+						<a class="nav-link" id="cinematic-showcase-tab" href="#cinematic_showcase"
+							data-toggle="tab" data-target="#cinematic_showcase" type="button" role="tab" aria-controls="cinematic_showcase" aria-selected="false">
+							{{ translate('Cinematic Showcase') }}
+						</a>
+					</li>
 					<!-- Banner Level 1 -->
 					<li class="nav-item">
 						<a class="nav-link" id="banner-1-tab" href="#banner_1"
@@ -528,6 +535,8 @@
 							</div>
 						</form>
 					</div>
+
+					@include('backend.website_settings.pages.minima.partials.cinematic_showcase_settings')
 
 					<!-- Banner Level 1 -->
 					<div class="tab-pane fade" id="banner_1" role="tabpanel" aria-labelledby="banner-1-tab">

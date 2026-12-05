@@ -1834,6 +1834,19 @@
                     </li>
                 @endcanany
 
+                <!-- Database Migration Manager (admin only) -->
+                @if (auth()->check() && auth()->user()->user_type === 'admin')
+                <li class="aiz-side-nav-item">
+                    <a href="{{ route('sql_update.index') }}"
+                        class="aiz-side-nav-link {{ areActiveRoutes(['sql_update.index']) }}">
+                        <div class="aiz-side-nav-icon">
+                            <i class="las la-database"></i>
+                        </div>
+                        <span class="aiz-side-nav-text">{{ translate('Database Migration') }}</span>
+                    </a>
+                </li>
+                @endif
+
                 <!-- Setup & Configurations -->
                 @canany(['general_settings','features_activation','language_setup','currency_setup','vat_&_tax_setup',
                 'pickup_point_setup','smtp_settings','payment_methods_configurations','order_configuration','file_system_&_cache_configuration',

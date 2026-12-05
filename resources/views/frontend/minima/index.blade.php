@@ -1,5 +1,10 @@
 @extends('frontend.layouts.app')
 
+@section('meta')
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&family=IBM+Plex+Mono:wght@400;500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+@endsection
+
 @section('content')
     <style>
         #section_featured .slick-slider .slick-list{
@@ -467,6 +472,7 @@
         }
     </style>
 
+    <div class="blk-home">
     <!-- Sliders -->
     <div class="home-banner-area mb-3 section-animate">
         <div class="p-0 position-relative">
@@ -512,139 +518,144 @@
             </div>
         </div>
     </div>
+    </div>
 
-    <!-- Static Header for Featured Categories & Section Card -->
-    <section class="mb-2 mb-md-3 mt-2 mt-md-3 section-animate scroll-animate-section">
+    <!-- Cinematic Product Showcase (category driven, configurable from Homepage Settings) -->
+    @include('frontend.minima.partials.cinematic_showcase')
+
+    <!-- Featured Categories -->
+    <section class="blk-section section-animate scroll-animate-section" id="collections" aria-labelledby="blk-featured-title">
         <div class="container">
-            <div class="rounded shadow-sm p-4 mb-4 section-card-gradient" style="background: linear-gradient(135deg, #f8fafc 80%, #e0e7ef 100%);">
-                <div class="modern-section-header">
-                    <h2 class="section-header-title featured-categories-title">
-                        <span class="section-header-accent"></span>
-                        Featured Categories
-                        <span class="section-header-accent"></span>
-                    </h2>
-                    <p class="section-header-subtitle">Discover Our Premium Collections</p>
-                    <div class="section-header-line"></div>
+            <header class="blk-head">
+                <span class="blk-ghost" aria-hidden="true">01</span>
+                <div class="blk-head-meta">
+                    <span class="blk-chapter">01</span>
+                    <span class="blk-rule" aria-hidden="true"></span>
+                    <span>The Collections</span>
                 </div>
-                <!-- Featured Categories -->
-                @if (count($featured_categories) > 0)
-                    <div class="row g-3 g-md-4">
-                        @foreach ($featured_categories as $key => $category)
-                            @php
-                                $category_name = $category->getTranslation('name');
-                            @endphp
-                            <div class="col-12 col-md-4">
-                                <div class="featured-category-card bg-white border overflow-hidden h-100" style="border: 1px solid #e0e0e0 !important;">
-                                    <!-- Image Section -->
-                                    <div class="featured-category-image overflow-hidden" style="height: 400px;">
-                                        <img src="{{ isset($category->coverImage->file_name) ? my_asset($category->coverImage->file_name) : static_asset('assets/img/placeholder.jpg') }}"
-                                            alt="{{ $category_name }}"
-                                            class="w-100 h-100" style="object-fit: cover;"
-                                            onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';">
+                <div class="blk-head-main">
+                    <h2 class="blk-title" id="blk-featured-title">Featured <em>Categories</em></h2>
+                    <p class="blk-lede">The pieces that define the season, sorted by mood. Start with the silhouette, then build the rest around it.</p>
+                </div>
+            </header>
+            @if (count($featured_categories) > 0)
+                <div class="row g-3 g-lg-4">
+                    @foreach ($featured_categories as $key => $category)
+                        @php
+                            $category_name = $category->getTranslation('name');
+                        @endphp
+                        <div class="col-6 col-md-4">
+                            <a href="{{ route('products.category', $category->slug) }}" class="blk-cat-card">
+                                <div class="blk-cat-media">
+                                    <img src="{{ isset($category->coverImage->file_name) ? my_asset($category->coverImage->file_name) : static_asset('assets/img/placeholder.jpg') }}"
+                                        alt="{{ $category_name }}"
+                                        loading="lazy" decoding="async"
+                                        onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';">
+                                    <span class="blk-cat-num">{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
+                                    <div class="blk-cat-caption">
+                                        <span class="blk-cat-label">Collection</span>
+                                        <h3>{{ $category_name }}</h3>
                                     </div>
-                                    <!-- Content Section -->
-                                    <div class="p-4 text-center">
-                                        <h3 class="fw-700 text-uppercase mb-3" style="font-size: 1.5rem; letter-spacing: 1px; color: #000;">
-                                            {{ $category_name }}
-                                        </h3>
-                                        <a href="{{ route('products.category', $category->slug) }}"
-                                            class="btn btn-outline-dark px-4 py-2 fw-600 text-uppercase"
-                                            style="border-radius: 4px; font-size: 0.9rem; letter-spacing: 1px; border-width: 2px;">
-                                            VIEW COLLECTION
-                                        </a>
-                                    </div>
+                                    <span class="blk-cat-arrow" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
+                                            <path d="M6 18 18 6"></path>
+                                            <path d="M8 6h10v10"></path>
+                                        </svg>
+                                    </span>
                                 </div>
-                            </div>
-                        @endforeach
-                    </div>
-                @endif
-            </div>
+                            </a>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </section>
 
-    <!-- Section Card for Bundle Product Categories -->
-    <section class="mb-2 mb-md-3 mt-2 mt-md-3 section-animate scroll-animate-section" style="animation-delay: 0.2s;">
+    <!-- Bundle Product Categories -->
+    <section class="blk-section blk-section--stone section-animate scroll-animate-section" id="bundles" aria-labelledby="blk-bundles-title">
         <div class="container">
-            <div class="rounded shadow-sm p-4 mb-4 section-card-gradient" style="background: linear-gradient(135deg, #f3f4f6 80%, #e0e7ef 100%);">
-                <div class="modern-section-header">
-                    <h2 class="section-header-title featured-categories-title">
-                        <span class="section-header-accent"></span>
-                        Bundle Product Categories
-                        <span class="section-header-accent"></span>
-                    </h2>
-                    <p class="section-header-subtitle">Curated Bundles For Every Need</p>
-                    <div class="section-header-line"></div>
+            @php
+                use App\Models\GroupProductCategoryStandalone;
+                $group_product_categories = GroupProductCategoryStandalone::with(['coverImage', 'bannerImage', 'childrenCategories'])
+                    ->where('parent_id', 0)
+                    ->where('active', 1)
+                    ->orderBy('order_level', 'desc')
+                    ->limit(6)
+                    ->get();
+            @endphp
+            <header class="blk-head">
+                <span class="blk-ghost" aria-hidden="true">02</span>
+                <div class="blk-head-meta">
+                    <span class="blk-chapter">02</span>
+                    <span class="blk-rule" aria-hidden="true"></span>
+                    <span>The Edits</span>
                 </div>
-                <!-- Grouped Product Categories Section -->
-                @php
-                    use App\Models\GroupProductCategoryStandalone;
-                    $group_product_categories = GroupProductCategoryStandalone::with(['coverImage', 'bannerImage', 'childrenCategories'])
-                        ->where('parent_id', 0)
-                        ->where('active', 1)
-                        ->orderBy('order_level', 'desc')
-                        ->limit(6)
-                        ->get();
-                @endphp
-                @if(count($group_product_categories) > 0)
-                    <div class="row g-3 g-md-4">
-                        @foreach ($group_product_categories as $key => $category)
-                            @php
-                                $category_name = $category->getTranslation('name');
-                                $category_slug = $category->slug ?? \Illuminate\Support\Str::slug($category_name);
-                                $cover_image = null;
-                                if (isset($category->coverImage->file_name)) {
-                                    $cover_image = my_asset($category->coverImage->file_name);
-                                } elseif (isset($category->bannerImage->file_name)) {
-                                    $cover_image = my_asset($category->bannerImage->file_name);
-                                } else {
-                                    $cover_image = static_asset('assets/img/placeholder.jpg');
-                                }
-                            @endphp
-                            <div class="col-12 col-md-4">
-                                <div class="featured-category-card bg-white border overflow-hidden h-100" style="border: 1px solid #e0e0e0 !important;">
-                                    <!-- Image Section -->
-                                    <div class="featured-category-image overflow-hidden" style="height: 400px;">
-                                        <img src="{{ $cover_image }}"
-                                            alt="{{ $category_name }}"
-                                            class="w-100 h-100" style="object-fit: cover;"
-                                            onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';">
-                                    </div>
-                                    <!-- Content Section -->
-                                    <div class="p-4 text-center">
-                                        <h3 class="fw-700 text-uppercase mb-3" style="font-size: 1.5rem; letter-spacing: 1px; color: #000;">
-                                            {{ $category_name }}
-                                        </h3>
-                                        <a href="{{ route('group_products.category', ['category_slug' => $category_slug]) }}"
-                                            class="btn btn-outline-dark px-4 py-2 fw-600 text-uppercase"
-                                            style="border-radius: 4px; font-size: 0.9rem; letter-spacing: 1px; border-width: 2px;">
-                                            VIEW COLLECTION
-                                        </a>
-                                        @if($category->childrenCategories && $category->childrenCategories->count() > 0)
-                                            <div class="mt-3 d-flex flex-wrap justify-content-center">
-                                                @foreach ($category->childrenCategories->take(6) as $key => $child_category)
-                                                    @php
-                                                        $child_category_slug = $child_category->slug ?? \Illuminate\Support\Str::slug($child_category->getTranslation('name'));
-                                                    @endphp
-                                                    <a href="{{ route('group_products.category', ['category_slug' => $child_category_slug]) }}" class="fs-13 fw-300 text-dark hov-text-dark pr-3 pt-1" style="text-decoration: underline;">
-                                                        {{ $child_category->getTranslation('name') }}
-                                                    </a>
-                                                @endforeach
-                                            </div>
-                                        @endif
-                                    </div>
+                <div class="blk-head-main">
+                    <h2 class="blk-title" id="blk-bundles-title">Curated <em>Bundles</em></h2>
+                    <p class="blk-lede">Complete looks, put together with intent. Fewer decisions, better mornings.</p>
+                </div>
+            </header>
+            @if (count($group_product_categories) > 0)
+                <div class="row g-3 g-lg-4">
+                    @foreach ($group_product_categories as $key => $category)
+                        @php
+                            $category_name = $category->getTranslation('name');
+                            $category_slug = $category->slug ?? \Illuminate\Support\Str::slug($category_name);
+                            $cover_image = null;
+                            if (isset($category->coverImage->file_name)) {
+                                $cover_image = my_asset($category->coverImage->file_name);
+                            } elseif (isset($category->bannerImage->file_name)) {
+                                $cover_image = my_asset($category->bannerImage->file_name);
+                            } else {
+                                $cover_image = static_asset('assets/img/placeholder.jpg');
+                            }
+                        @endphp
+                        <div class="{{ count($group_product_categories) === 1 ? 'col-12' : 'col-12 col-lg-6' }}">
+                            <article class="blk-bundle-card{{ count($group_product_categories) === 1 ? ' blk-bundle-card--wide' : '' }}">
+                                <a href="{{ route('group_products.category', ['category_slug' => $category_slug]) }}"
+                                    class="blk-bundle-media" aria-label="{{ $category_name }}">
+                                    <img src="{{ $cover_image }}"
+                                        alt="{{ $category_name }}"
+                                        loading="lazy" decoding="async"
+                                        onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';">
+                                </a>
+                                <div class="blk-bundle-body">
+                                    <span class="blk-bundle-num">{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
+                                    <h3>
+                                        <a href="{{ route('group_products.category', ['category_slug' => $category_slug]) }}">{{ $category_name }}</a>
+                                    </h3>
+                                    @if ($category->childrenCategories && $category->childrenCategories->count() > 0)
+                                        <div class="blk-bundle-tags">
+                                            @foreach ($category->childrenCategories->take(6) as $child_category)
+                                                @php
+                                                    $child_category_slug = $child_category->slug ?? \Illuminate\Support\Str::slug($child_category->getTranslation('name'));
+                                                @endphp
+                                                <a href="{{ route('group_products.category', ['category_slug' => $child_category_slug]) }}">
+                                                    {{ $child_category->getTranslation('name') }}
+                                                </a>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                    <a href="{{ route('group_products.category', ['category_slug' => $category_slug]) }}" class="blk-bundle-cta">
+                                        Explore bundle
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" aria-hidden="true">
+                                            <path d="M4 12h15"></path>
+                                            <path d="m13 6 6 6-6 6"></path>
+                                        </svg>
+                                    </a>
                                 </div>
-                            </div>
-                        @endforeach
-                    </div>
-                @endif
-            </div>
+                            </article>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </section>
 
     <!-- Banner section 1 -->
     @php $homeBanner1Images = get_setting('home_banner1_images', null, $lang);   @endphp
     @if ($homeBanner1Images != null)
-        <div class="pb-2 pb-md-3 pt-2 pt-md-3 section-animate scroll-animate-section" style="animation-delay: 0.3s;">
+        <div class="pb-2 pb-md-3 pt-2 pt-md-3 section-animate scroll-animate-section blk-banner-block" style="animation-delay: 0.3s;">
             <div class="container mb-2 mb-md-3">
                 @php
                     $banner_1_imags = json_decode($homeBanner1Images);
@@ -679,7 +690,7 @@
     <!-- Banner Section 2 -->
     @php $homeBanner2Images = get_setting('home_banner2_images', null, $lang);   @endphp
     @if ($homeBanner2Images != null)
-        <div class="mb-2 mb-md-3 mt-2 mt-md-3 section-animate scroll-animate-section" style="animation-delay: 0.4s;">
+        <div class="mb-2 mb-md-3 mt-2 mt-md-3 section-animate scroll-animate-section blk-banner-block" style="animation-delay: 0.4s;">
             <div class="container">
                 @php
                     $banner_2_imags = json_decode($homeBanner2Images);
@@ -711,7 +722,7 @@
     <!-- Banner Section 3 -->
     @php $homeBanner3Images = get_setting('home_banner3_images', null, $lang);   @endphp
     @if (get_setting('home_banner3_images') != null)
-        <div class="mb-2 mb-md-3 mt-2 mt-md-3 section-animate scroll-animate-section" style="animation-delay: 0.5s;">
+        <div class="mb-2 mb-md-3 mt-2 mt-md-3 section-animate scroll-animate-section blk-banner-block" style="animation-delay: 0.5s;">
             <div class="container">
                 @php
                     $banner_3_imags = json_decode(get_setting('home_banner3_images', null, $lang));
@@ -746,62 +757,38 @@
 
 
 
-    <!-- Cupon -->
+    <!-- Coupon -->
     @if (get_setting('coupon_system') == 1)
-        <div class="mt-2 mt-md-3 section-animate scroll-animate-section" style="animation-delay: 0.6s;">
+        <section class="blk-coupon-section section-animate scroll-animate-section" aria-labelledby="blk-coupon-title">
             <div class="container">
-                <div class="position-relative py-5 px-3 px-sm-4 px-lg-5 banner-hover-effect" style="background-color: {{ get_setting('cupon_background_color', '#292933') }}">
-                    <div class="text-center text-xl-left position-relative z-5">
-                        <div class="d-lg-flex justify-content-lg-between">
-                            <div class="order-lg-1 mb-3 mb-lg-0">
-                                <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="206.12" height="175.997" viewBox="0 0 206.12 175.997">
-                                    <defs>
-                                      <clipPath id="clip-path">
-                                        <path id="Union_10" data-name="Union 10" d="M-.008,77.361l142.979-.327-22.578.051.176-77.132L143.148-.1l-.177,77.132-.064,28.218L-.072,105.58Z" transform="translate(0 0)" fill="none" stroke="#fff" stroke-width="2"/>
-                                      </clipPath>
-                                    </defs>
-                                    <g id="Group_24326" data-name="Group 24326" transform="translate(-274.202 -5254.612)" opacity="0.5">
-                                      <g id="Mask_Group_23" data-name="Mask Group 23" transform="translate(304.445 5355.902) rotate(-45)" clip-path="url(#clip-path)">
-                                        <g id="Group_24322" data-name="Group 24322" transform="translate(7.681 5.856)">
-                                          <g id="Subtraction_167" data-name="Subtraction 167" transform="translate(0 0)" fill="none">
-                                            <path d="M127.451,90.3H8a8.009,8.009,0,0,1-8-8V60.2a14.953,14.953,0,0,0,10.642-4.408A14.951,14.951,0,0,0,15.05,45.15a14.953,14.953,0,0,0-4.408-10.643A14.951,14.951,0,0,0,0,30.1V8A8.009,8.009,0,0,1,8,0H127.451a8.009,8.009,0,0,1,8,8V29.79a15.05,15.05,0,1,0,0,30.1V82.3A8.009,8.009,0,0,1,127.451,90.3Z" stroke="none"/>
-                                            <path d="M 127.450813293457 88.30060577392578 C 130.75927734375 88.30060577392578 133.4509124755859 85.60896301269531 133.4509124755859 82.30050659179688 L 133.4508972167969 61.77521514892578 C 129.6533966064453 61.33430480957031 126.1383361816406 59.64068222045898 123.394172668457 56.89652252197266 C 120.1737594604492 53.67610168457031 118.4001998901367 49.39426422119141 118.4001998901367 44.83980178833008 C 118.4001998901367 40.28572463989258 120.1737747192383 36.0041618347168 123.3942184448242 32.78384399414062 C 126.1376495361328 30.04052734375 129.6527099609375 28.34706115722656 133.4509124755859 27.9056282043457 L 133.4509124755859 8.000102996826172 C 133.4509124755859 4.691642761230469 130.75927734375 2.000002861022949 127.450813293457 2.000002861022949 L 8.000096321105957 2.000002861022949 C 4.691636085510254 2.000002861022949 1.999996185302734 4.691642761230469 1.999996185302734 8.000102996826172 L 1.999996185302734 28.21491050720215 C 5.797210216522217 28.65582466125488 9.31190013885498 30.34944725036621 12.05595588684082 33.09362411499023 C 15.27627658843994 36.31408309936523 17.04979705810547 40.59588241577148 17.04979705810547 45.15030288696289 C 17.04979705810547 49.70434188842773 15.27627658843994 53.98588180541992 12.05591583251953 57.20624160766602 C 9.312583923339844 59.94955825805664 5.797909259796143 61.64302062988281 1.999996185302734 62.08445739746094 L 1.999996185302734 82.30050659179688 C 1.999996185302734 85.60896301269531 4.691636085510254 88.30060577392578 8.000096321105957 88.30060577392578 L 127.450813293457 88.30060577392578 M 127.450813293457 90.30060577392578 L 8.000096321105957 90.30060577392578 C 3.588836193084717 90.30060577392578 -3.762207143154228e-06 86.71176147460938 -3.762207143154228e-06 82.30050659179688 L -3.762207143154228e-06 60.20010375976562 C 4.022176265716553 60.19910430908203 7.799756050109863 58.63396453857422 10.64171600341797 55.79202270507812 C 13.48431587219238 52.94942474365234 15.04979610443115 49.17012405395508 15.04979610443115 45.15030288696289 C 15.04979610443115 41.13010406494141 13.48431587219238 37.35052108764648 10.64171600341797 34.5078010559082 C 7.799176216125488 31.66514205932617 4.019876003265381 30.0996036529541 -3.762207143154228e-06 30.0996036529541 L -3.762207143154228e-06 8.000102996826172 C -3.762207143154228e-06 3.588842868804932 3.588836193084717 2.886962874981691e-06 8.000096321105957 2.886962874981691e-06 L 127.450813293457 2.886962874981691e-06 C 131.8620758056641 2.886962874981691e-06 135.4509124755859 3.588842868804932 135.4509124755859 8.000102996826172 L 135.4509124755859 29.79000282287598 C 131.4283294677734 29.79100227355957 127.6504745483398 31.35614204406738 124.8083953857422 34.19808197021484 C 121.9657363891602 37.04064178466797 120.4001998901367 40.81994247436523 120.4001998901367 44.83980178833008 C 120.4001998901367 48.86006164550781 121.9657363891602 52.63964462280273 124.8083953857422 55.48230361938477 C 127.6510543823242 58.3249626159668 131.4306488037109 59.8905029296875 135.4508972167969 59.8905029296875 L 135.4509124755859 82.30050659179688 C 135.4509124755859 86.71176147460938 131.8620758056641 90.30060577392578 127.450813293457 90.30060577392578 Z" stroke="none" fill="#fff"/>
-                                          </g>
-                                        </g>
-                                      </g>
-                                      <g id="Group_24321" data-name="Group 24321" transform="translate(274.202 5357.276) rotate(-45)">
-                                        <g id="Subtraction_167-2" data-name="Subtraction 167" transform="translate(0 0)" fill="none">
-                                          <path d="M127.451,90.3H8a8.009,8.009,0,0,1-8-8V60.2a14.953,14.953,0,0,0,10.642-4.408A14.951,14.951,0,0,0,15.05,45.15a14.953,14.953,0,0,0-4.408-10.643A14.951,14.951,0,0,0,0,30.1V8A8.009,8.009,0,0,1,8,0H127.451a8.009,8.009,0,0,1,8,8V29.79a15.05,15.05,0,1,0,0,30.1V82.3A8.009,8.009,0,0,1,127.451,90.3Z" stroke="none"/>
-                                          <path d="M 127.450813293457 88.30060577392578 C 130.75927734375 88.30060577392578 133.4509124755859 85.60896301269531 133.4509124755859 82.30050659179688 L 133.4508972167969 61.77521514892578 C 129.6533966064453 61.33430480957031 126.1383361816406 59.64068222045898 123.394172668457 56.89652252197266 C 120.1737594604492 53.67610168457031 118.4001998901367 49.39426422119141 118.4001998901367 44.83980178833008 C 118.4001998901367 40.28572463989258 120.1737747192383 36.0041618347168 123.3942184448242 32.78384399414062 C 126.1376495361328 30.04052734375 129.6527099609375 28.34706115722656 133.4509124755859 27.9056282043457 L 133.4509124755859 8.000102996826172 C 133.4509124755859 4.691642761230469 130.75927734375 2.000002861022949 127.450813293457 2.000002861022949 L 8.000096321105957 2.000002861022949 C 4.691636085510254 2.000002861022949 1.999996185302734 4.691642761230469 1.999996185302734 8.000102996826172 L 1.999996185302734 28.21491050720215 C 5.797210216522217 28.65582466125488 9.31190013885498 30.34944725036621 12.05595588684082 33.09362411499023 C 15.27627658843994 36.31408309936523 17.04979705810547 40.59588241577148 17.04979705810547 45.15030288696289 C 17.04979705810547 49.70434188842773 15.27627658843994 53.98588180541992 12.05591583251953 57.20624160766602 C 9.312583923339844 59.94955825805664 5.797909259796143 61.64302062988281 1.999996185302734 62.08445739746094 L 1.999996185302734 82.30050659179688 C 1.999996185302734 85.60896301269531 4.691636085510254 88.30060577392578 8.000096321105957 88.30060577392578 L 127.450813293457 88.30060577392578 M 127.450813293457 90.30060577392578 L 8.000096321105957 90.30060577392578 C 3.588836193084717 90.30060577392578 -3.762207143154228e-06 86.71176147460938 -3.762207143154228e-06 82.30050659179688 L -3.762207143154228e-06 60.20010375976562 C 4.022176265716553 60.19910430908203 7.799756050109863 58.63396453857422 10.64171600341797 55.79202270507812 C 13.48431587219238 52.94942474365234 15.04979610443115 49.17012405395508 15.04979610443115 45.15030288696289 C 15.04979610443115 41.13010406494141 13.48431587219238 37.35052108764648 10.64171600341797 34.5078010559082 C 7.799176216125488 31.66514205932617 4.019876003265381 30.0996036529541 -3.762207143154228e-06 30.0996036529541 L -3.762207143154228e-06 8.000102996826172 C -3.762207143154228e-06 3.588842868804932 3.588836193084717 2.886962874981691e-06 8.000096321105957 2.886962874981691e-06 L 127.450813293457 2.886962874981691e-06 C 131.8620758056641 2.886962874981691e-06 135.4509124755859 3.588842868804932 135.4509124755859 8.000102996826172 L 135.4509124755859 29.79000282287598 C 131.4283294677734 29.79100227355957 127.6504745483398 31.35614204406738 124.8083953857422 34.19808197021484 C 121.9657363891602 37.04064178466797 120.4001998901367 40.81994247436523 120.4001998901367 44.83980178833008 C 120.4001998901367 48.86006164550781 121.9657363891602 52.63964462280273 124.8083953857422 55.48230361938477 C 127.6510543823242 58.3249626159668 131.4306488037109 59.8905029296875 135.4508972167969 59.8905029296875 L 135.4509124755859 82.30050659179688 C 135.4509124755859 86.71176147460938 131.8620758056641 90.30060577392578 127.450813293457 90.30060577392578 Z" stroke="none" fill="#fff"/>
-                                        </g>
-                                        <g id="Group_24325" data-name="Group 24325" transform="translate(26.233 43.075)">
-                                          <path id="Path_41600" data-name="Path 41600" d="M.006.024,15.056-.01l-.009,3.763L0,3.787Z" transform="translate(22.575 0.058)" fill="#fff"/>
-                                          <path id="Path_41601" data-name="Path 41601" d="M.006.024,15.056-.01l-.009,3.763L0,3.787Z" transform="translate(45.151 0.006)" fill="#fff"/>
-                                          <path id="Path_41602" data-name="Path 41602" d="M.006.024,15.056-.01l-.009,3.763L0,3.787Z" transform="translate(67.725 -0.046)" fill="#fff"/>
-                                          <path id="Path_41603" data-name="Path 41603" d="M.006.024,15.056-.01l-.009,3.763L0,3.787Z" transform="translate(0 0.11)" fill="#fff"/>
-                                        </g>
-                                      </g>
-                                    </g>
-                                </svg>
-                            </div>
-                            <div class="">
-                                <h5 class="fs-36 fw-400 text-white mb-3">{{ translate(get_setting('cupon_title')) }}</h5>
-                                <h5 class="fs-20 fw-400 text-white">{{ translate(get_setting('cupon_subtitle')) }}</h5>
-                                <div class="mt-5">
-                                    <a href="{{ route('coupons.all') }}"
-                                        class="btn text-white hov-bg-white hov-text-dark fs-16 px-5"
-                                        style="border-radius: 28px;background: rgba(255, 255, 255, 0.2);box-shadow: 0px 20px 30px rgba(0, 0, 0, 0.16);">{{ translate('View All Coupons') }}</a>
-                                </div>
-                            </div>
-                        </div>
+                <div class="blk-coupon" style="--blk-coupon-bg: {{ get_setting('cupon_background_color', '#161514') }};">
+                    <div class="blk-coupon-inner">
+                        <span class="blk-kicker">03 / The Invitation</span>
+                        <h2 class="blk-coupon-title" id="blk-coupon-title">{{ translate(get_setting('cupon_title')) }}</h2>
+                        <p class="blk-coupon-sub">{{ translate(get_setting('cupon_subtitle')) }}</p>
+                        <a href="{{ route('coupons.all') }}" class="blk-btn">
+                            View all coupons
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" aria-hidden="true">
+                                <path d="M4 12h15"></path>
+                                <path d="m13 6 6 6-6 6"></path>
+                            </svg>
+                        </a>
                     </div>
+                    <svg class="blk-coupon-art" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+                        <circle cx="160" cy="160" r="142" stroke="currentColor" stroke-width="1" opacity=".45"></circle>
+                        <circle cx="160" cy="160" r="118" stroke="currentColor" stroke-width="1" opacity=".3"></circle>
+                        <path d="M18 160h284M160 18v284" stroke="currentColor" stroke-width="1" opacity=".22"></path>
+                        <path d="M160 42a118 118 0 0 1 118 118" stroke="currentColor" stroke-width="8"></path>
+                        <path d="M160 278a118 118 0 0 1-118-118" stroke="currentColor" stroke-width="1" opacity=".5"></path>
+                        <circle cx="160" cy="160" r="5" fill="currentColor"></circle>
+                    </svg>
                 </div>
             </div>
-        </div>
+        </section>
     @endif
+    </div>
 
-
-
+    @include('frontend.minima.partials.home_editorial')
 @endsection
 
 @section('script')
