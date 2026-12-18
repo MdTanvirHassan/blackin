@@ -512,6 +512,7 @@ Route::controller(BlogController::class)->group(function () {
 
 });
 
+Route::get('/voice-assistant/tts', [\App\Http\Controllers\VoiceTtsController::class, 'speak'])->name('voice.tts');
 Route::get('/landing/{slug}', [\App\Http\Controllers\LandingPageController::class, 'show'])->name('landing_pages.show');
 
 Route::controller(PageController::class)->group(function () {
