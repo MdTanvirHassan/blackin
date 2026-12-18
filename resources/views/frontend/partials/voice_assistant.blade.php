@@ -77,7 +77,7 @@
         </div>
 
         <p class="blk-vc-message" id="blk-vd-reply-text">
-            আসসালামু আলাইকুম। আমি আপনার শপিং অ্যাসিস্ট্যান্ট। অর্ডার করতে চাইলে “অর্ডার গাইড” ট্যাপ করুন, অথবা বলুন — “প্রোডাক্টটা কার্টে অ্যাড করো”।
+            বাংলা বা English চাপুন। মাইক অ্যালাউ করলে আমি নিজে থেকে গাইড করব — সাইজ, কালার, কার্টে অ্যাড, ঠিকানা, তারপর অর্ডার।
         </p>
 
         <div class="blk-vc-step-nav" id="blk-vd-step-nav" style="display:none;">
@@ -92,29 +92,7 @@
         </div>
     </div>
 
-    <!-- Minimal 3-Action Bar -->
-    <div class="blk-vc-actions">
-        <button type="button" class="blk-vc-action-pill is-featured" onclick="blkVoice.startOrderGuide()">
-            <i class="las la-compass"></i>
-            <span id="blk-vd-guide-label">অর্ডার গাইড</span>
-        </button>
-        <button type="button" class="blk-vc-action-pill" onclick="blkVoice.runCommand('প্রোডাক্টটা কার্টে অ্যাড করো')">
-            <i class="las la-shopping-bag"></i>
-            <span id="blk-vd-cart-label">কার্টে অ্যাড</span>
-        </button>
-        <button type="button" class="blk-vc-action-pill" onclick="blkVoice.runCommand('চেকআউট')">
-            <i class="las la-check-circle"></i>
-            <span id="blk-vd-checkout-label">চেকআউট</span>
-        </button>
-    </div>
-
-    <!-- Sleek Pill Input Bar -->
-    <form class="blk-vc-composer" onsubmit="event.preventDefault(); blkVoice.submitTyped();">
-        <input type="text" id="blk-vd-text-input" placeholder="লিখেও নির্দেশ দিন (যেমন: সাইজ L, কোয়ান্টিটি ২)..." autocomplete="off">
-        <button type="submit" aria-label="Send">
-            <i class="las la-arrow-up"></i>
-        </button>
-    </form>
+    <div class="blk-vc-actions" id="blk-vd-suggestions"></div>
 </aside>
 
 <style>
@@ -563,10 +541,10 @@
 
     /* Minimal 3-Action Row */
     .blk-vc-actions {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        display: flex;
+        flex-wrap: wrap;
         gap: 8px;
-        padding: 0 18px 14px;
+        padding: 0 18px 16px;
     }
 
     .blk-vc-action-pill {
@@ -732,8 +710,10 @@
         audio: null,
         isListening: false,
         isSpeaking: false,
+        voiceOn: false,
+        micGranted: false,
         lang: localStorage.getItem('blk_voice_lang') || 'bn-BD',
-        speakEnabled: localStorage.getItem('blk_voice_tts') !== '0',
+        speakEnabled: true,
         guideSteps: [],
         guideIndex: -1,
         spotlightEl: null,
@@ -815,6 +795,7 @@
 
     // Crystal-clear Natural Bangla/English MP3 Audio via backend cacheable TTS endpoint
     function speak(text) {
+        stopListening();
         stopSpeaking();
         if (!state.speakEnabled || !text) return;
 
@@ -828,7 +809,10 @@
             const audio = new Audio(url);
             audio.preload = 'auto';
             audio.onplay = function() { setSpeakingUI(true); };
-            audio.onended = function() { setSpeakingUI(false); };
+            audio.onended = function() {
+                setSpeakingUI(false);
+                if (state.voiceOn) startListening();
+            };
             audio.onerror = function() {
                 setSpeakingUI(false);
                 fallbackBrowserTts(cleanText, tl);
@@ -838,6 +822,7 @@
             if (playPromise && typeof playPromise.catch === 'function') {
                 playPromise.catch(function() {
                     setSpeakingUI(false);
+                    if (state.voiceOn) startListening();
                 });
             }
         } catch (err) {
@@ -858,7 +843,10 @@
             utter.lang = isBn() ? 'bn-BD' : 'en-US';
             utter.rate = 0.96;
             utter.onstart = function() { setSpeakingUI(true); };
-            utter.onend = function() { setSpeakingUI(false); };
+            utter.onend = function() {
+                setSpeakingUI(false);
+                if (state.voiceOn) startListening();
+            };
             window.speechSynthesis.speak(utter);
         } catch (e) {}
     }
@@ -899,23 +887,16 @@
             btn.classList.toggle('is-active', btn.getAttribute('data-lang') === state.lang);
         });
         if (e.ttsBtn) {
-            e.ttsBtn.classList.toggle('is-on', state.speakEnabled);
-            e.ttsBtn.innerHTML = state.speakEnabled ? '<i class="las la-volume-up"></i>' : '<i class="las la-volume-mute"></i>';
+            e.ttsBtn.classList.toggle('is-on', state.voiceOn);
+            e.ttsBtn.innerHTML = state.voiceOn ? '<i class="las la-volume-up"></i>' : '<i class="las la-volume-mute"></i>';
+            e.ttsBtn.title = state.voiceOn ? (isBn() ? 'ভয়েস বন্ধ' : 'Turn voice off') : (isBn() ? 'ভয়েস চালু' : 'Turn voice on');
         }
-        if (e.guideLabel) e.guideLabel.textContent = isBn() ? 'অর্ডার গাইড' : 'Order Guide';
-        if (e.cartLabel) e.cartLabel.textContent = isBn() ? 'কার্টে অ্যাড' : 'Add to Cart';
-        if (e.checkoutLabel) e.checkoutLabel.textContent = isBn() ? 'চেকআউট' : 'Checkout';
         if (e.prevTxt) e.prevTxt.textContent = isBn() ? 'আগের ধাপ' : 'Previous';
         if (e.nextTxt) e.nextTxt.textContent = isBn() ? 'পরের ধাপ' : 'Next Step';
-        if (e.input) {
-            e.input.placeholder = isBn()
-                ? 'লিখেও নির্দেশ দিন (যেমন: সাইজ L, কোয়ান্টিটি ২)...'
-                : 'Or type a command (e.g. size L, add to cart)...';
-        }
         if (!state.isListening && !state.isSpeaking && e.status) {
-            e.status.textContent = isBn()
-                ? 'ট্যাপ করে বাংলায় কথা বলুন'
-                : 'Tap the orb to speak';
+            e.status.textContent = state.voiceOn
+                ? (isBn() ? 'গাইড চলছে' : 'Guide is on')
+                : (isBn() ? 'বাংলা বা English চাপুন' : 'Tap Bangla or English');
         }
     }
 
@@ -963,331 +944,249 @@
     }
 
     // ===== STEP-BY-STEP GUIDED ORDER ENGINE (Short, Crisp, Natural Spoken Bangla!) =====
+    function variantRadios(selector) {
+        return Array.from(document.querySelectorAll(selector));
+    }
+
+    function optionLabel(radio) {
+        const label = radio.closest('label');
+        return (label && (label.getAttribute('title') || label.getAttribute('data-title') || label.textContent) || radio.value || '').trim();
+    }
+
+    function orderButton() {
+        return document.querySelector('#checkout-form button[onclick*="submitOrder"], button[onclick*="submitOrder"]');
+    }
+
+    function suggestion(labelBn, labelEn, keys, act) {
+        return { labelBn: labelBn, labelEn: labelEn, keys: keys, act: act || function() { return true; } };
+    }
+
     function buildGuideSteps() {
         const steps = [];
         const orderForm = document.getElementById('option-choice-form');
-        const checkoutName = document.querySelector('input[name="name"]#name');
+        const checkoutName = document.querySelector('#checkout-form input[name="name"], input[name="name"]#name');
 
         if (orderForm) {
-            const colorGroup = orderForm.querySelector('input[name="color"]')?.closest('.blk-lp-variant-group, .row');
-            const attrGroup = orderForm.querySelector('input[name^="attribute_id_"]')?.closest('.blk-lp-variant-group, .row');
-            const qtyGroup = orderForm.querySelector('input[name="quantity"]')?.closest('.blk-lp-qty-row, .product-quantity, .row');
+            const sizes = variantRadios('#option-choice-form input[name^="attribute_id_"]');
+            const colors = variantRadios('#option-choice-form input[name="color"]');
+            const sizeGroup = sizes[0] ? sizes[0].closest('.blk-lp-variant-group, .row, .aiz-radio-inline') : null;
+            const colorGroup = colors[0] ? colors[0].closest('.blk-lp-variant-group, .row') : null;
             const addBtn = document.querySelector('#lp-order-box .blk-lp-action-cart, .add-to-cart');
 
-            if (colorGroup) {
+            if (sizes.length) {
                 steps.push({
-                    el: colorGroup,
-                    bn: 'প্রথমে আপনার পছন্দের কালার সিলেক্ট করুন। আপনি মুখেও বলতে পারেন, কালার ব্ল্যাক।',
-                    en: 'First, select your preferred color, or simply say black color.'
+                    el: sizeGroup || sizes[0],
+                    bn: 'প্রোডাক্টটি পছন্দ হলে প্রথমে সাইজ সিলেক্ট করুন।',
+                    en: 'If you like this product, first select your size.',
+                    suggestions: sizes.map(function(radio) {
+                        const name = (radio.value || optionLabel(radio)).toUpperCase();
+                        return suggestion('সাইজ ' + name, 'Size ' + name, ['সাইজ ' + name, 'size ' + name, name], function() {
+                            return !!selectRadioMatching('#option-choice-form input[name^="attribute_id_"]', [name]);
+                        });
+                    })
                 });
             }
-            if (attrGroup) {
+
+            if (colors.length) {
                 steps.push({
-                    el: attrGroup,
-                    bn: 'এবার আপনার সঠিক সাইজ সিলেক্ট করুন। যেমন, সাইজ এম, এল, অথবা এক্স এল।',
-                    en: 'Next, pick your size such as M, L, or XL.'
+                    el: colorGroup || colors[0],
+                    bn: 'এবার কালার সিলেক্ট করুন।',
+                    en: 'Now select your color.',
+                    suggestions: colors.map(function(radio) {
+                        const name = optionLabel(radio) || radio.value;
+                        return suggestion(name, name, [name, radio.value], function() {
+                            return !!selectRadioMatching('#option-choice-form input[name="color"]', [name, radio.value]);
+                        });
+                    })
                 });
             }
-            if (qtyGroup) {
-                steps.push({
-                    el: qtyGroup,
-                    bn: 'কয়টি প্রোডাক্ট নিতে চান, তা সিলেক্ট করুন। মুখে বলতে পারেন, কোয়ান্টিটি ২ করো।',
-                    en: 'Choose your quantity, or say quantity 2.'
-                });
-            }
+
             steps.push({
                 el: addBtn || orderForm,
-                bn: 'সব ঠিক থাকলে বলুন, প্রোডাক্টটা কার্টে অ্যাড করো। অথবা সরাসরি অর্ডার করতে বলুন, অর্ডার করো।',
-                en: 'When ready, say add to cart, or say buy now to go straight to checkout.'
+                bn: 'এখন কার্টে অ্যাড করুন।',
+                en: 'Now add it to your cart.',
+                suggestions: [
+                    suggestion('কার্টে অ্যাড করুন', 'Add to cart', ['কার্টে অ্যাড', 'add to cart', 'add'], function() {
+                        if (typeof addToCart === 'function') {
+                            addToCart();
+                            return true;
+                        }
+                        const bundle = document.querySelector('.bundle-action-trigger[data-action="add_to_cart"]');
+                        if (bundle) { bundle.click(); return true; }
+                        return false;
+                    })
+                ]
             });
+
             steps.push({
                 el: addBtn || orderForm,
-                bn: 'শেষ ধাপে চেকআউট পেজে গিয়ে আপনার নাম, ফোন নম্বর এবং ডেলিভারি ঠিকানা দিয়ে অর্ডার কনফার্ম করুন।',
-                en: 'Finally, enter your name, phone number, and delivery address at checkout to confirm.'
+                bn: 'এখন চেকআউটে গিয়ে ঠিকানা ফিলআপ করুন।',
+                en: 'Now go to checkout and fill in your address.',
+                suggestions: [
+                    suggestion('চেকআউট', 'Checkout', ['চেকআউট', 'checkout'], function() {
+                        window.location.href = routes.checkout;
+                        return false;
+                    })
+                ]
             });
         } else if (checkoutName) {
-            const phoneEl = document.querySelector('input[name="phone"]#phone');
-            const addrEl = document.querySelector('textarea[name="address"]#address');
+            const phoneEl = document.querySelector('#checkout-form input[name="phone"], input[name="phone"]#phone');
+            const addrEl = document.querySelector('#checkout-form textarea[name="address"], textarea[name="address"]#address');
+            const submitBtn = orderButton();
             steps.push({
                 el: checkoutName,
-                bn: 'প্রথমে আপনার পূর্ণ নাম লিখুন। অথবা মুখে বলুন, আমার নাম করিম।',
-                en: 'First enter your full name, or say my name is Karim.'
+                bn: 'আপনার নাম লিখুন। লেখা হয়ে গেলে পরের ধাপ চাপুন।',
+                en: 'Type your name. When it is done, tap the next suggestion.',
+                suggestions: [suggestion('পরের ধাপ', 'Next', ['পরের ধাপ', 'next'], function() { return true; })]
             });
             if (phoneEl) {
                 steps.push({
                     el: phoneEl,
-                    bn: 'এবার আপনার সচল মোবাইল নম্বর দিন। অথবা বলুন, ফোন ০১৭।',
-                    en: 'Next enter your active phone number, or speak it aloud.'
+                    bn: 'এবার ফোন নম্বর লিখুন।',
+                    en: 'Now type your phone number.',
+                    suggestions: [suggestion('পরের ধাপ', 'Next', ['পরের ধাপ', 'next'], function() { return true; })]
                 });
             }
             if (addrEl) {
                 steps.push({
                     el: addrEl,
-                    bn: 'সবশেষে আপনার সম্পূর্ণ ডেলিভারি ঠিকানা লিখে নিচের অর্ডার কনফার্ম বাটনে ক্লিক করুন।',
-                    en: 'Finally enter your full delivery address and click confirm order below.'
+                    bn: 'ঠিকানা ফিলআপ করুন।',
+                    en: 'Fill in your delivery address.',
+                    suggestions: [suggestion('ঠিকানা হয়ে গেছে', 'Address done', ['ঠিকানা', 'address', 'done'], function() { return true; })]
                 });
             }
+            steps.push({
+                el: submitBtn || checkoutName,
+                bn: 'সব ঠিক থাকলে অর্ডার বাটন প্রেস করুন।',
+                en: 'If everything is correct, press the order button.',
+                suggestions: [suggestion('অর্ডার বাটন দেখান', 'Show order button', ['অর্ডার', 'order'], function() {
+                    if (submitBtn) highlightElement(submitBtn);
+                    return false;
+                })]
+            });
         } else {
             steps.push({
-                el: null,
-                bn: 'অর্ডার করতে প্রথমে পছন্দের প্রোডাক্টের নাম বলুন, যেমন ব্ল্যাক হুডি। তারপর কালার, সাইজ ও কোয়ান্টিটি সিলেক্ট করে অর্ডার কনফার্ম করুন।',
-                en: 'To order, first say a product name like Black Hoodie, then select color, size, quantity, and checkout.'
+                el: document.querySelector('.blk-home, .product-box, main') || document.body,
+                bn: 'পছন্দের প্রোডাক্ট খুলুন। তারপর আমি সাইজ, কালার, কার্ট, ঠিকানা আর অর্ডার পর্যন্ত গাইড করব।',
+                en: 'Open the product you like. Then I will guide you through size, color, cart, address, and order.',
+                suggestions: []
             });
         }
 
         return steps;
     }
 
+    function renderSuggestions(step) {
+        const box = document.getElementById('blk-vd-suggestions');
+        if (!box) return;
+        box.innerHTML = '';
+        (step.suggestions || []).forEach(function(item, index) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'blk-vc-action-pill' + (index === 0 ? ' is-featured' : '');
+            btn.textContent = isBn() ? item.labelBn : item.labelEn;
+            btn.addEventListener('click', function() { runSuggestion(item); });
+            box.appendChild(btn);
+        });
+    }
+
     function showGuideStep(idx) {
         const e = els();
-        if (!state.guideSteps.length) return;
+        if (!state.guideSteps.length) state.guideSteps = buildGuideSteps();
         state.guideIndex = Math.max(0, Math.min(state.guideSteps.length - 1, idx));
         const step = state.guideSteps[state.guideIndex];
         highlightElement(step.el);
+        renderSuggestions(step);
         reply(step.bn, step.en, { index: state.guideIndex, total: state.guideSteps.length });
-        if (e.stepNav) {
-            e.stepNav.style.display = state.guideSteps.length > 1 ? 'flex' : 'none';
-        }
+        if (e.stepNav) e.stepNav.style.display = state.guideSteps.length > 1 ? 'flex' : 'none';
     }
 
-    // ===== BILINGUAL INTENT & ACTION ENGINE =====
-    function handleCommand(rawText) {
+    function runSuggestion(item) {
+        const ok = item.act ? item.act() !== false : true;
+        if (!ok) return;
+        if (state.guideIndex < state.guideSteps.length - 1) showGuideStep(state.guideIndex + 1);
+    }
+
+    function matchSuggestion(text) {
+        const step = state.guideSteps[state.guideIndex];
+        if (!step || !step.suggestions) return null;
+        const heard = (' ' + text.toLowerCase() + ' ').replace(/\s+/g, ' ');
+        const ranked = step.suggestions.slice().sort(function(a, b) {
+            const len = function(s) { return Math.max.apply(null, s.keys.map(function(k) { return k.length; }).concat([0])); };
+            return len(b) - len(a);
+        });
+        return ranked.find(function(item) {
+            return item.keys.some(function(key) {
+                const token = ' ' + String(key).toLowerCase().trim() + ' ';
+                return token.trim() !== '' && heard.indexOf(token) !== -1;
+            });
+        }) || null;
+    }
+
+    function handleHeard(rawText) {
         const text = (rawText || '').trim();
         if (!text) return;
-
         const e = els();
         if (e.transcript) e.transcript.textContent = '“' + text + '”';
-        if (e.stepNav) e.stepNav.style.display = 'none';
-
-        const lower = text.toLowerCase();
-
-        // 1. Order Guide
-        if (
-            /\b(guide|help|how to order|instruction|step|next step)\b/.test(lower) ||
-            text.includes('গাইড') || text.includes('কিভাবে অর্ডার') || text.includes('কীভাবে অর্ডার') ||
-            text.includes('অর্ডার করবো কিভাবে') || text.includes('নিয়ম') || text.includes('বুঝিয়ে বলো') || text.includes('পরের ধাপ')
-        ) {
-            if (text.includes('পরের ধাপ') || lower.includes('next step')) {
-                if (state.guideSteps.length && state.guideIndex < state.guideSteps.length - 1) {
-                    showGuideStep(state.guideIndex + 1);
-                    return;
-                }
-            }
-            window.blkVoice.startOrderGuide();
+        const hit = matchSuggestion(text);
+        if (hit) {
+            runSuggestion(hit);
             return;
         }
+        const step = state.guideSteps[state.guideIndex];
+        if (step) reply(step.bn, step.en, { index: state.guideIndex, total: state.guideSteps.length });
+    }
 
-        // 2. Add to Cart
-        if (
-            /\b(add to cart|add cart|cart e add|carte add|add this|add product|add to bag)\b/.test(lower) ||
-            (lower.includes('cart') && (lower.includes('add') || lower.includes('rakh') || lower.includes('dao') || lower.includes('koro'))) ||
-            text.includes('কার্টে অ্যাড') || text.includes('কার্টে এড') || text.includes('কার্টে যোগ') ||
-            text.includes('কার্টে রাখ') || text.includes('কার্ট এ অ্যাড') || text.includes('ব্যাগে যোগ') || text.includes('ব্যাগে রাখ')
-        ) {
-            const form = document.getElementById('option-choice-form');
-            const bundleForm = document.getElementById('bundle-action-type');
-            if (form && typeof addToCart === 'function') {
-                const addBtn = document.querySelector('#lp-order-box .blk-lp-action-cart, .add-to-cart');
-                highlightElement(addBtn || form);
-                addToCart();
-                reply(
-                    'প্রোডাক্টটি আপনার কার্টে যোগ করা হয়েছে। অর্ডার কনফার্ম করতে বলুন, চেকআউট।',
-                    'Product added to your cart. Say checkout whenever you are ready to order.'
-                );
-            } else if (bundleForm) {
-                const btn = document.querySelector('.bundle-action-trigger[data-action="add_to_cart"]');
-                if (btn) btn.click();
-                reply('বান্ডেলটি আপনার কার্টে যোগ করা হচ্ছে।', 'Adding this bundle to your cart.');
-            } else {
-                reply(
-                    'এখানে কোনো নির্দিষ্ট প্রোডাক্ট ওপেন নেই। আগে পছন্দের প্রোডাক্টের নাম বলুন, যেমন ব্ল্যাক হুডি।',
-                    'No product is open on this page. First say a product name like Black Hoodie.'
-                );
-            }
+    function permissionMessage(err) {
+        state.voiceOn = false;
+        syncUI();
+        const name = err && (err.name || err.message) || '';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+            reply(
+                'মাইক্রোফোন অ্যালাউ করুন। ব্রাউজারের Allow চাপুন, তারপর আবার বাংলা বা English চাপুন।',
+                'Allow the microphone in the browser prompt, then tap Bangla or English again.'
+            );
             return;
         }
-
-        // 3. Buy Now / Order
-        if (
-            /\b(buy now|order now|order koro|ekhon order|confirm order|place order)\b/.test(lower) ||
-            text.includes('এখন অর্ডার') || text.includes('অর্ডার করো') || text.includes('অর্ডার করতে চাই') || text.includes('কিনতে চাই')
-        ) {
-            const form = document.getElementById('option-choice-form');
-            if (form && typeof buyNow === 'function') {
-                reply(
-                    'আপনার অর্ডারটি নিয়ে সরাসরি চেকআউট পেজে যাচ্ছি। সেখানে নাম, ফোন ও ঠিকানা দিন।',
-                    'Taking your selection directly to checkout.'
-                );
-                setTimeout(function() { buyNow(); }, 900);
-                return;
-            }
-            reply('চেকআউট পেজে যাচ্ছি।', 'Going to checkout.');
-            setTimeout(function() { window.location.href = routes.checkout; }, 700);
+        if (name === 'NotFoundError') {
+            reply('মাইক্রোফোন পাওয়া যায়নি। নিচের সাজেশন বাটন দিয়ে গাইড চালিয়ে যান।', 'No microphone was found. Continue with the suggestion buttons.');
             return;
         }
+        reply('মাইক পারমিশন চাওয়া যায়নি। বাংলা বা English আবার চাপুন।', 'Microphone permission could not be requested. Tap Bangla or English again.');
+    }
 
-        // 4. Select Size
-        if (/\b(size|saiz|small|medium|large|xl|xxl|xxxl)\b/.test(lower) || text.includes('সাইজ') || text.includes('মিডিয়াম') || text.includes('লার্জ')) {
-            const sizeMap = [
-                { keys: ['xxxl', '3xl', 'থ্রি এক্স'], val: 'XXXL' },
-                { keys: ['xxl', '2xl', 'ডাবল এক্স', 'টু এক্স'], val: 'XXL' },
-                { keys: ['xl', 'এক্সএল', 'এক্স এল'], val: 'XL' },
-                { keys: ['xs', 'এক্সএস'], val: 'XS' },
-                { keys: ['medium', 'মিডিয়াম', 'এম', ' m'], val: 'M' },
-                { keys: ['large', 'লার্জ', 'এল', ' l'], val: 'L' },
-                { keys: ['small', 'স্মল', 'এস', ' s'], val: 'S' }
-            ];
-            let targetSize = null;
-            for (const entry of sizeMap) {
-                if (entry.keys.some(k => lower.includes(k) || text.includes(k))) {
-                    targetSize = entry.val;
-                    break;
-                }
-            }
-            if (targetSize) {
-                const picked = selectRadioMatching('#option-choice-form input[name^="attribute_id_"]', [targetSize]);
-                if (picked) {
-                    reply(
-                        'সাইজ ' + picked + ' সিলেক্ট করা হয়েছে। এবার কোয়ান্টিটি বলুন অথবা বলুন, কার্টে অ্যাড করো।',
-                        'Size ' + picked + ' selected. Now pick quantity or say add to cart.'
-                    );
-                    return;
-                }
-            }
-            const attrGroup = document.querySelector('#option-choice-form input[name^="attribute_id_"]')?.closest('.blk-lp-variant-group, .row');
-            if (attrGroup) {
-                highlightElement(attrGroup);
-                reply('কোন সাইজ নিতে চান বলুন। যেমন, সাইজ এম, এল, অথবা এক্স এল।', 'Please say which size you want, like M, L, or XL.');
-                return;
-            }
-        }
-
-        // 5. Select Color
-        if (/\b(color|colour|kalar)\b/.test(lower) || text.includes('কালার') || text.includes('রং') || text.includes('রঙ')) {
-            const colorAliases = {
-                'কালো': 'black', 'ব্ল্যাক': 'black', 'সাদা': 'white', 'হোয়াইট': 'white',
-                'লাল': 'red', 'নীল': 'blue', 'সবুজ': 'green', 'হলুদ': 'yellow',
-                'ধূসর': 'grey', 'গ্রে': 'grey', 'চারকোল': 'charcoal', 'কফি': 'coffee', 'বেইজ': 'beige'
-            };
-            const tokens = [];
-            for (const [bn, en] of Object.entries(colorAliases)) {
-                if (text.includes(bn)) tokens.push(en);
-            }
-            lower.split(/\s+/).forEach(w => {
-                if (w.length > 2 && !['color', 'colour', 'select', 'koro', 'kalar'].includes(w)) tokens.push(w);
-            });
-            const picked = selectRadioMatching('#option-choice-form input[name="color"]', tokens);
-            if (picked) {
-                reply(
-                    'কালার ' + picked + ' সিলেক্ট করা হয়েছে। এবার সাইজ বলুন বা কার্টে অ্যাড করো বলুন।',
-                    'Color ' + picked + ' selected. Now pick size or say add to cart.'
-                );
-                return;
-            }
-            const colorGroup = document.querySelector('#option-choice-form input[name="color"]')?.closest('.blk-lp-variant-group, .row');
-            if (colorGroup) {
-                highlightElement(colorGroup);
-                reply('হাইলাইট করা অংশ থেকে আপনার পছন্দের কালার সিলেক্ট করুন।', 'Select your color from the highlighted swatches.');
-                return;
-            }
-            reply('এই প্রোডাক্টে একটি সিগনেচার কালার রয়েছে। সরাসরি সাইজ সিলেক্ট করুন।', 'This item comes in one signature colorway. Please select your size.');
+    function enableVoiceAndGuide() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            permissionMessage({ name: 'unsupported' });
             return;
         }
+        const ask = navigator.mediaDevices.getUserMedia({ audio: true });
+        ask.then(function(stream) {
+            stream.getTracks().forEach(function(track) { track.stop(); });
+            state.micGranted = true;
+            state.voiceOn = true;
+            state.speakEnabled = true;
+            window.blkVoice.open();
+            syncUI();
+            state.guideSteps = buildGuideSteps();
+            const index = state.guideIndex < 0 ? 0 : state.guideIndex;
+            showGuideStep(index);
+        }).catch(permissionMessage);
+    }
 
-        // 6. Quantity
-        if (/\b(quantity|qty|piece|pieces|pcs)\b/.test(lower) || text.includes('কোয়ান্টিটি') || text.includes('পিস') || text.includes('টা দাও') || text.includes('টি দাও')) {
-            const qtyInput = document.querySelector('#option-choice-form input[name="quantity"]');
-            const num = parseNumber(text);
-            if (qtyInput && num && num >= 1) {
-                const max = parseInt(qtyInput.max, 10) || 20;
-                const finalQty = Math.min(max, Math.max(1, num));
-                qtyInput.value = finalQty;
-                qtyInput.dispatchEvent(new Event('change', { bubbles: true }));
-                if (typeof getVariantPrice === 'function') getVariantPrice();
-                highlightElement(qtyInput.closest('.blk-lp-stepper, .aiz-plus-minus') || qtyInput);
-                reply(
-                    'কোয়ান্টিটি ' + finalQty + ' সেট করা হয়েছে। এবার বলুন, কার্টে অ্যাড করো।',
-                    'Quantity set to ' + finalQty + '. Now say add to cart or buy now.'
-                );
-                return;
-            }
+    function disableVoice() {
+        state.voiceOn = false;
+        state.speakEnabled = false;
+        stopListening();
+        stopSpeaking();
+        syncUI();
+        const e = els();
+        if (e.status) e.status.textContent = isBn() ? 'ভয়েস বন্ধ' : 'Voice is off';
+        if (e.replyText) {
+            e.replyText.textContent = isBn()
+                ? 'ভয়েস বন্ধ আছে। চালু করতে বাংলা বা English চাপুন।'
+                : 'Voice is off. Tap Bangla or English to turn it on.';
         }
-
-        // 7. Checkout Voice Form Fill
-        const nameInput = document.querySelector('input[name="name"]#name');
-        const phoneInput = document.querySelector('input[name="phone"]#phone');
-        const addrInput = document.querySelector('textarea[name="address"]#address');
-
-        if (nameInput && (text.includes('আমার নাম') || /\b(my name is|name is)\b/.test(lower))) {
-            const val = text.replace(/^(আমার নাম|my name is|name is)\s*/i, '').trim();
-            if (val) {
-                nameInput.value = val;
-                highlightElement(nameInput);
-                reply('নাম ' + val + ' লেখা হয়েছে। এবার আপনার ফোন নম্বর বলুন।', 'Name set to ' + val + '. Now say your phone number.');
-                return;
-            }
-        }
-        if (phoneInput && (text.includes('ফোন') || text.includes('নম্বর') || /\b(phone|number|mobile)\b/.test(lower))) {
-            const bnDigits = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
-            const digits = text.replace(/[০-৯]/g, d => bnDigits[d]).replace(/[^\d+]/g, '');
-            if (digits.length >= 6) {
-                phoneInput.value = digits;
-                highlightElement(phoneInput);
-                reply('ফোন নম্বর লেখা হয়েছে। এবার আপনার ডেলিভারি ঠিকানা বলুন।', 'Phone number saved. Now say your delivery address.');
-                return;
-            }
-        }
-        if (addrInput && (text.includes('ঠিকানা') || /\b(address|delivery address)\b/.test(lower))) {
-            const val = text.replace(/^(আমার ঠিকানা|ঠিকানা|delivery address|address)\s*/i, '').trim();
-            if (val) {
-                addrInput.value = val;
-                highlightElement(addrInput);
-                reply('আপনার ঠিকানা পূরণ করা হয়েছে। এখন নিচে অর্ডার কনফার্ম বাটনে ক্লিক করুন।', 'Address filled. Click confirm order below to complete.');
-                return;
-            }
-        }
-
-        // 8. Cart Drawer
-        if (/\b(open|show|view|my)\s+(cart|bag)\b/.test(lower) || lower === 'cart' || text.includes('কার্ট খোল') || text.includes('কার্ট দেখা') || text.includes('ব্যাগ দেখা')) {
-            if (typeof openCartDrawer === 'function') openCartDrawer();
-            reply('আপনার কার্ট ওপেন করা হয়েছে। অর্ডার করতে বলুন, চেকআউট।', 'Your cart is open. Say checkout to place your order.');
-            return;
-        }
-        if (/\bclose\s+(cart|bag)\b/.test(lower) || text.includes('কার্ট বন্ধ')) {
-            if (typeof closeCartDrawer === 'function') closeCartDrawer();
-            reply('কার্ট বন্ধ করা হয়েছে।', 'Cart closed.');
-            return;
-        }
-
-        // 9. Navigation
-        if (/\b(checkout|check out)\b/.test(lower) || text.includes('চেকআউট')) {
-            reply('চেকআউট পেজে নিয়ে যাচ্ছি।', 'Going to checkout.');
-            setTimeout(function() { window.location.href = routes.checkout; }, 750);
-            return;
-        }
-        if (/\b(go home|home page|homepage)\b/.test(lower) || lower === 'home' || text.includes('হোম')) {
-            window.location.href = routes.home;
-            return;
-        }
-        if (/\b(categories|all categories)\b/.test(lower) || text.includes('ক্যাটাগরি')) {
-            window.location.href = routes.categories;
-            return;
-        }
-        if (/\b(contact|contact us|support)\b/.test(lower) || text.includes('যোগাযোগ')) {
-            window.location.href = routes.contact;
-            return;
-        }
-
-        // 10. Search Fallback
-        const cleaned = text
-            .replace(/^(search for|search|find me|find|show me|show|i want|খুঁজো|খোঁজো|দেখাও)\s+/i, '')
-            .replace(/[?.!।]+$/, '')
-            .trim();
-        const query = cleaned || text;
-        reply(query + ' খুঁজে দেখাচ্ছি।', 'Searching for ' + query + '.');
-        setTimeout(function() {
-            window.location.href = routes.search + '?keyword=' + encodeURIComponent(query);
-        }, 850);
     }
 
     function stopListening() {
@@ -1304,72 +1203,47 @@
     }
 
     function startListening() {
+        if (!state.voiceOn) return;
         const e = els();
         if (!SpeechRecognitionAPI) {
-            setListeningUI(false, isBn() ? 'এই ব্রাউজারে মাইক সাপোর্ট নেই' : 'Speech API unsupported');
-            reply(
-                'এই ব্রাউজারে সরাসরি মাইক সাপোর্ট নেই। নিচের বক্সে লিখে বা অর্ডার গাইড বাটনে ট্যাপ করে ব্যবহার করতে পারবেন।',
-                'Direct mic is unsupported in this browser. You can type below or use Order Guide.'
-            );
+            setListeningUI(false, isBn() ? 'এই ব্রাউজারে মাইক সাপোর্ট নেই' : 'This browser has no microphone support');
             return;
         }
-
-        stopSpeaking();
         stopListening();
-
         state.restartTimer = setTimeout(function() {
+            if (!state.voiceOn) return;
             try {
                 const rec = new SpeechRecognitionAPI();
                 rec.lang = state.lang;
-                rec.interimResults = true;
+                rec.interimResults = false;
                 rec.continuous = false;
                 rec.maxAlternatives = 1;
-
                 let finalTranscript = '';
-
                 rec.onstart = function() {
-                    if (e.transcript) e.transcript.textContent = '';
-                    setListeningUI(true, isBn() ? 'শুনছি... এখন বাংলায় বলুন' : 'Listening... speak now');
+                    setListeningUI(true, isBn() ? 'সাজেশন বলুন' : 'Say a suggestion');
                 };
-
                 rec.onresult = function(event) {
-                    let interim = '';
                     for (let i = event.resultIndex; i < event.results.length; i++) {
-                        const part = event.results[i][0].transcript;
-                        if (event.results[i].isFinal) finalTranscript += part;
-                        else interim += part;
+                        if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript;
                     }
-                    const preview = (finalTranscript || interim).trim();
-                    if (e.transcript && preview) e.transcript.textContent = '“' + preview + '”';
                 };
-
                 rec.onerror = function(event) {
-                    let bnErr = 'ভয়েস স্পষ্ট শোনা যায়নি। আবার মাইকে ট্যাপ করে বলুন।';
-                    let enErr = 'Could not hear clearly. Tap the orb and try again.';
+                    setListeningUI(false);
                     if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-                        bnErr = 'মাইক্রোফোন পারমিশন বন্ধ আছে। ব্রাউজারের অ্যাড্রেস বার থেকে Microphone Allow করে আবার ট্যাপ করুন।';
-                        enErr = 'Microphone permission is blocked. Allow microphone in your browser settings and retry.';
-                    } else if (event.error === 'audio-capture') {
-                        bnErr = 'কোনো মাইক্রোফোন পাওয়া যায়নি। নিচের বক্সে লিখেও নির্দেশ দিতে পারবেন।';
-                        enErr = 'No microphone detected. You can type commands below.';
+                        permissionMessage({ name: 'NotAllowedError' });
                     }
-                    setListeningUI(false, isBn() ? 'আবার চেষ্টা করুন' : 'Tap orb to retry');
-                    if (e.replyText) e.replyText.textContent = isBn() ? bnErr : enErr;
                 };
-
                 rec.onend = function() {
-                    setListeningUI(false, isBn() ? 'ট্যাপ করে বাংলায় কথা বলুন' : 'Tap the orb to speak');
-                    if (finalTranscript.trim()) {
-                        handleCommand(finalTranscript.trim());
-                    }
+                    setListeningUI(false, isBn() ? 'গাইড চলছে' : 'Guide is on');
+                    if (finalTranscript.trim()) handleHeard(finalTranscript.trim());
+                    else if (state.voiceOn && !state.isSpeaking) startListening();
                 };
-
                 state.recognition = rec;
                 rec.start();
             } catch (err) {
-                setListeningUI(false, isBn() ? 'আবার ট্যাপ করুন' : 'Tap to start');
+                setListeningUI(false);
             }
-        }, 120);
+        }, 180);
     }
 
     window.blkVoice = {
@@ -1381,6 +1255,10 @@
             syncUI();
             e.modal.classList.add('is-open');
             e.modal.setAttribute('aria-hidden', 'false');
+            if (!state.guideSteps.length) {
+                state.guideSteps = buildGuideSteps();
+                renderSuggestions(state.guideSteps[0] || { suggestions: [] });
+            }
         },
         togglePanel: function() {
             const e = els();
@@ -1389,11 +1267,10 @@
         },
         openAndListen: function() {
             this.open();
-            startListening();
+            enableVoiceAndGuide();
         },
         close: function() {
-            stopListening();
-            stopSpeaking();
+            disableVoice();
             clearSpotlight();
             const e = els();
             if (!e.modal) return;
@@ -1401,64 +1278,34 @@
             e.modal.setAttribute('aria-hidden', 'true');
         },
         toggleListen: function() {
-            if (state.isListening) {
-                stopListening();
-                syncUI();
-            } else {
-                startListening();
-            }
+            if (state.voiceOn) disableVoice();
+            else enableVoiceAndGuide();
         },
         setLang: function(langCode) {
             state.lang = langCode;
             localStorage.setItem('blk_voice_lang', langCode);
-            const wasListening = state.isListening;
-            stopListening();
             syncUI();
-            reply(
-                'বাংলা ভয়েস মোড চালু হয়েছে। এখন বাংলায় বলুন, অথবা অর্ডার গাইড ট্যাপ করুন।',
-                'English voice mode is active. Speak naturally or tap Order Guide.'
-            );
-            if (wasListening) setTimeout(startListening, 350);
+            enableVoiceAndGuide();
         },
         toggleSpeak: function() {
-            state.speakEnabled = !state.speakEnabled;
-            localStorage.setItem('blk_voice_tts', state.speakEnabled ? '1' : '0');
-            if (!state.speakEnabled) stopSpeaking();
-            syncUI();
+            if (state.voiceOn) disableVoice();
+            else enableVoiceAndGuide();
         },
         startOrderGuide: function() {
             this.open();
-            stopListening();
-            state.guideSteps = buildGuideSteps();
-            showGuideStep(0);
+            enableVoiceAndGuide();
         },
         nextGuideStep: function() {
-            if (state.guideIndex < state.guideSteps.length - 1) {
-                showGuideStep(state.guideIndex + 1);
-            } else {
-                clearSpotlight();
-                reply(
-                    'অর্ডার গাইড সম্পন্ন হয়েছে। এখন বলুন, প্রোডাক্টটা কার্টে অ্যাড করো।',
-                    'Order guide complete. Say add to cart whenever you are ready.'
-                );
-            }
+            if (!state.guideSteps.length) state.guideSteps = buildGuideSteps();
+            if (state.guideIndex < state.guideSteps.length - 1) showGuideStep(state.guideIndex + 1);
         },
         prevGuideStep: function() {
             if (state.guideIndex > 0) showGuideStep(state.guideIndex - 1);
         },
-        runCommand: function(text) {
-            this.open();
-            stopListening();
-            handleCommand(text);
-        },
-        submitTyped: function() {
-            const e = els();
-            if (!e.input || !e.input.value.trim()) return;
-            const val = e.input.value.trim();
-            e.input.value = '';
-            handleCommand(val);
-        }
+        runCommand: function() {},
+        submitTyped: function() {}
     };
+
 
     document.addEventListener('DOMContentLoaded', syncUI);
     document.addEventListener('keydown', function(ev) {
