@@ -77,7 +77,7 @@
 
     <!-- CSS Files -->
     <link rel="stylesheet" href="{{ static_asset('assets/css/vendors.css') }}">
-    <link rel="stylesheet" href="{{ static_asset('assets/css/blackin-editorial-pages.css') }}">
+    <link rel="stylesheet" href="{{ static_asset('assets/css/blackin-editorial-pages.css') }}?v={{ @filemtime(public_path('assets/css/blackin-editorial-pages.css')) ?: time() }}">
     @if ($rtl == 1)
         <link rel="stylesheet" href="{{ static_asset('assets/css/bootstrap-rtl.min.css') }}">
     @endif
