@@ -23,6 +23,16 @@
                                             loading="lazy"
                                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                             allowfullscreen></iframe>
+                                    @if ($p['type'] === 'youtube')
+                                        <div class="blk-lp-vid-hover-bar">
+                                            <button type="button" class="blk-lp-vid-hover-btn" data-muted="1" onclick="blkLpToggleYtMute(this)">
+                                                <i class="las la-volume-mute"></i> Sound
+                                            </button>
+                                            <button type="button" class="blk-lp-vid-hover-btn" data-paused="0" onclick="blkLpToggleYtPlay(this)">
+                                                <i class="las la-pause"></i> Pause
+                                            </button>
+                                        </div>
+                                    @endif
                                 @endif
                             </div>
                             @if (!empty($vid['title']))

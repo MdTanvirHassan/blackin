@@ -139,9 +139,56 @@
         transition: opacity 0.25s ease, background 0.2s ease, color 0.2s ease;
     }
 
-    .blk-lp-hero-frame.is-video:hover .blk-lp-hero-mute-btn {
+    .blk-lp-hero-frame.is-video iframe,
+    .blk-lp-vid-stage iframe {
+        transform: scale(1.14);
+        transition: transform 0.35s ease;
+    }
+
+    .blk-lp-hero-frame.is-video:hover iframe,
+    .blk-lp-vid-stage:hover iframe {
+        transform: scale(1.02);
+    }
+
+    .blk-lp-vid-hover-bar {
+        position: absolute;
+        bottom: 14px;
+        right: 14px;
+        z-index: 6;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
+    }
+
+    .blk-lp-hero-frame.is-video:hover .blk-lp-vid-hover-bar,
+    .blk-lp-vid-stage:hover .blk-lp-vid-hover-bar {
         opacity: 1;
         pointer-events: auto;
+    }
+
+    .blk-lp-vid-hover-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 7px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(212, 168, 75, 0.55);
+        background: rgba(10, 10, 10, 0.82);
+        backdrop-filter: blur(8px);
+        color: #f4d996;
+        font-family: var(--lp-mono);
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        cursor: pointer;
+    }
+
+    .blk-lp-vid-hover-btn:hover {
+        background: var(--lp-gold);
+        color: #fff;
     }
 
     .blk-lp-hero-mute-btn:hover {
@@ -1353,6 +1400,16 @@
                                             title="{{ $landing_page->title }}"
                                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                             allowfullscreen></iframe>
+                                    @if ($heroVideo['type'] === 'youtube')
+                                        <div class="blk-lp-vid-hover-bar">
+                                            <button type="button" class="blk-lp-vid-hover-btn" data-muted="1" onclick="blkLpToggleYtMute(this)">
+                                                <i class="las la-volume-mute"></i> Sound
+                                            </button>
+                                            <button type="button" class="blk-lp-vid-hover-btn" data-paused="0" onclick="blkLpToggleYtPlay(this)">
+                                                <i class="las la-pause"></i> Pause
+                                            </button>
+                                        </div>
+                                    @endif
                                 @endif
                             </div>
                         @else
@@ -1782,6 +1839,102 @@
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
 <script>
+    function blkLpPostYt(btn, funcName) {
+        var box = btn.closest('.blk-lp-hero-frame, .blk-lp-vid-stage');
+        var frame = box ? box.querySelector('iframe') : null;
+        if (frame && frame.contentWindow) {
+            frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: funcName, args: [] }), '*');
+        }
+    }
+
+    function blkLpToggleYtMute(btn) {
+        var box = btn.closest('.blk-lp-hero-frame, .blk-lp-vid-stage');
+        var muted = btn.getAttribute('data-muted') !== '0';
+        blkLpPostYt(btn, muted ? 'unMute' : 'mute');
+        btn.setAttribute('data-muted', muted ? '0' : '1');
+        if (box) box.setAttribute('data-user-muted', muted ? '0' : '1');
+        btn.innerHTML = muted ? '<i class="las la-volume-up"></i> Mute' : '<i class="las la-volume-mute"></i> Sound';
+    }
+
+    function blkLpToggleYtPlay(btn) {
+        var paused = btn.getAttribute('data-paused') === '1';
+        blkLpPostYt(btn, paused ? 'playVideo' : 'pauseVideo');
+        btn.setAttribute('data-paused', paused ? '0' : '1');
+        btn.innerHTML = paused ? '<i class="las la-pause"></i> Pause' : '<i class="las la-play"></i> Play';
+    }
+
+    // Active-section auto-sound: unmute whichever video is in view, mute all others (respects manual mute)
+    (function() {
+        var containers = Array.from(document.querySelectorAll('.blk-lp-hero-frame.is-video, .blk-lp-vid-stage'));
+        if (!containers.length) return;
+
+        var activeBox = null;
+
+        function setBoxSound(box, unmute) {
+            if (!box) return;
+            if (unmute && box.getAttribute('data-user-muted') === '1') return;
+
+            var vid = box.querySelector('video');
+            var iframe = box.querySelector('iframe');
+            var muteBtn = box.querySelector('[data-muted]');
+
+            if (vid) {
+                vid.muted = !unmute;
+                if (unmute && vid.paused) {
+                    vid.play().catch(function() { vid.muted = true; });
+                }
+            }
+            if (iframe && iframe.contentWindow) {
+                iframe.contentWindow.postMessage(JSON.stringify({
+                    event: 'command',
+                    func: unmute ? 'unMute' : 'mute',
+                    args: []
+                }), '*');
+            }
+            if (muteBtn) {
+                muteBtn.setAttribute('data-muted', unmute ? '0' : '1');
+                muteBtn.innerHTML = unmute
+                    ? '<i class="las la-volume-up"></i> Mute'
+                    : '<i class="las la-volume-mute"></i> Sound';
+            }
+        }
+
+        function activateBox(target) {
+            activeBox = target;
+            containers.forEach(function(box) {
+                setBoxSound(box, box === target);
+            });
+        }
+
+        if ('IntersectionObserver' in window) {
+            var io = new IntersectionObserver(function(entries) {
+                var best = null;
+                entries.forEach(function(entry) {
+                    if (entry.isIntersecting && entry.intersectionRatio >= 0.45) {
+                        if (!best || entry.intersectionRatio > best.intersectionRatio) {
+                            best = entry;
+                        }
+                    }
+                });
+                if (best && best.target !== activeBox) {
+                    activateBox(best.target);
+                }
+            }, { threshold: [0.25, 0.5, 0.75] });
+
+            containers.forEach(function(box) { io.observe(box); });
+        }
+
+        // Browser autoplay policy: first user gesture unlocks sound for the currently visible video
+        function unlockOnGesture() {
+            if (activeBox) activateBox(activeBox);
+            else if (containers[0]) activateBox(containers[0]);
+            window.removeEventListener('pointerdown', unlockOnGesture);
+            window.removeEventListener('keydown', unlockOnGesture);
+        }
+        window.addEventListener('pointerdown', unlockOnGesture, { once: true });
+        window.addEventListener('keydown', unlockOnGesture, { once: true });
+    })();
+
     function switchLpOrderImage(url, btn) {
         var main = document.getElementById('lp-order-main-img');
         if (!main) return;

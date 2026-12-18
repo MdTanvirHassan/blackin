@@ -57,13 +57,18 @@ class LandingPage extends Model
                 'modestbranding' => 1,
                 'playsinline' => 1,
                 'iv_load_policy' => 3,
-                'controls' => 1,
+                'enablejsapi' => 1,
             ];
             if ($autoplay) {
                 $params['autoplay'] = 1;
                 $params['mute'] = 1;
                 $params['loop'] = 1;
                 $params['playlist'] = $id;
+                $params['controls'] = 0;
+                $params['disablekb'] = 1;
+                $params['fs'] = 0;
+            } else {
+                $params['controls'] = 1;
             }
             return [
                 'type' => 'youtube',
