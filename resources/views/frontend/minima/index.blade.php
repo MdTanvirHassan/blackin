@@ -449,37 +449,47 @@
             }
         }
         
-        /* Mobile Home Slider - Cover Image */
-        @media (max-width: 767px) {
-            .home-slider .carousel-box img {
-                object-fit: cover !important;
-                width: 100% !important;
-            }
-            
-            .home-slider .carousel-box > a > div {
-                height: 50vh !important;
-                min-height: 400px !important;
-            }
-            
-            /* Reduce gap between home banner and featured categories */
+        /* Mobile Home Slider - Tight full-bleed fit with zero blank gap below */
+        @media (max-width: 767.98px) {
             .home-banner-area {
-                margin-bottom: 0.5rem !important;
+                margin-bottom: 0 !important;
+                padding-bottom: 0 !important;
+            }
+
+            .home-slider,
+            .home-slider .aiz-carousel,
+            .home-slider .slick-list,
+            .home-slider .slick-track,
+            .home-slider .carousel-box,
+            .home-slider .carousel-box > a,
+            .home-slider .carousel-box > a > div {
+                height: auto !important;
+                min-height: 0 !important;
+                margin-bottom: 0 !important;
+            }
+
+            .home-slider .carousel-box img {
+                display: block !important;
+                width: 100% !important;
+                height: auto !important;
+                max-height: 68vh !important;
+                object-fit: cover !important;
             }
             
             .scroll-animate-section:first-of-type {
-                margin-top: 0.5rem !important;
+                margin-top: 0 !important;
             }
         }
     </style>
 
     <div class="blk-home">
     <!-- Sliders -->
-    <div class="home-banner-area mb-3 section-animate">
+    <div class="home-banner-area mb-0 section-animate">
         <div class="p-0 position-relative">
             <!-- Sliders -->
             <div class="home-slider slider-full">
                 @if (get_setting('home_slider_images', null, $lang) != null)
-                    <div class="aiz-carousel dots-inside-bottom mobile-img-auto-height" data-autoplay="true" data-infinite="true" data-fade="true" data-autoplay-speed="3000">
+                    <div class="aiz-carousel dots-inside-bottom" data-autoplay="true" data-infinite="true" data-fade="true" data-autoplay-speed="3000">
                         @php
                             $decoded_slider_images = json_decode(get_setting('home_slider_images', null, $lang), true);
                             $sliders = get_slider_images($decoded_slider_images);
@@ -489,8 +499,8 @@
                             <div class="carousel-box">
                                 <a href="{{ isset(json_decode($home_slider_links, true)[$key]) ? json_decode($home_slider_links, true)[$key] : '' }}" class="banner-hover-effect d-block">
                                     <!-- Image -->
-                                    <div class="d-block mw-100 img-fit overflow-hidden h-180px h-md-320px h-lg-460px h-xl-553px h-xxl-800px overflow-hidden">
-                                        <img class="img-fit h-100 m-auto has-transition ls-is-cached lazyloaded"
+                                    <div class="d-block mw-100 img-fit overflow-hidden">
+                                        <img class="img-fit w-100 m-auto has-transition ls-is-cached lazyloaded"
                                         src="{{ $slider ? my_asset($slider->file_name) : static_asset('assets/img/placeholder.jpg') }}"
                                         alt="{{ env('APP_NAME') }} promo"
                                         onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder-rect.jpg') }}';">
@@ -501,23 +511,7 @@
                     </div>
                 @endif
             </div>
-            <div class="slider-card-section">
-                <div class="pt-4 pb-lg-4">
-                    <div class="container">
-                        <div class="w-100 px-3 px-lg-0">
-                            <div class="aiz-carousel gutters-16 overflow-hidden arrow-inactive-none arrow-dark arrow-x-15"
-                                data-items="3" data-xxl-items="3"
-                                data-xl-items="3" data-lg-items="2"
-                                data-md-items="2" data-sm-items="1.5" data-xs-items="1" data-arrows="true"
-                                data-dots="false">
-                                <!-- New Products -->
-
-                        </div>
-                    </div>
-                </div>
-            </div>
         </div>
-    </div>
     </div>
 
     <!-- Cinematic Product Showcase (category driven, configurable from Homepage Settings) -->

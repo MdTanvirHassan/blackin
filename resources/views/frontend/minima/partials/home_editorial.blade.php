@@ -38,21 +38,31 @@
 
     .blk-home .home-banner-area {
         margin-bottom: 0 !important;
+        padding-bottom: 0 !important;
     }
 
-    /* Full-bleed hero: match the slider frame to the artwork so no canvas bands show. */
+    /* Full-bleed hero: match the slider frame to the artwork on ALL viewports so zero canvas bands show. */
+    .blk-home .home-slider .carousel-box .img-fit {
+        height: auto !important;
+        min-height: 0 !important;
+        line-height: 0;
+    }
+
+    .blk-home .home-slider .carousel-box .img-fit img {
+        width: 100% !important;
+        height: auto !important;
+        display: block !important;
+        object-fit: cover !important;
+    }
+
     @media (min-width: 768px) {
         .blk-home .home-slider .carousel-box .img-fit {
-            height: auto !important;
-            min-height: 0 !important;
             aspect-ratio: 1500 / 804;
             max-height: 86vh;
         }
 
         .blk-home .home-slider .carousel-box .img-fit img {
-            width: 100% !important;
             height: 100% !important;
-            object-fit: cover !important;
         }
     }
 
