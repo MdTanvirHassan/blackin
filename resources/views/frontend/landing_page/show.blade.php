@@ -18,7 +18,7 @@
     $videosByPos = ['after_hero' => [], 'before_order' => [], 'after_order' => []];
     if (is_array($landing_page->videos_json)) {
         foreach ($landing_page->videos_json as $vItem) {
-            $parsed = \App\Models\LandingPage::parseVideoUrl($vItem['url'] ?? null, false);
+            $parsed = \App\Models\LandingPage::parseVideoUrl($vItem['url'] ?? null, true);
             if (!$parsed) {
                 continue;
             }
@@ -98,6 +98,21 @@
         border: 0;
         display: block;
         object-fit: cover;
+        pointer-events: none;
+        transition: transform 0.35s ease;
+    }
+
+    .blk-lp-hero-frame.is-video:hover video,
+    .blk-lp-hero-frame.is-video:hover iframe,
+    .blk-lp-vid-stage:hover video,
+    .blk-lp-vid-stage:hover iframe {
+        pointer-events: auto;
+    }
+
+    .blk-lp-hero-visual:hover .blk-lp-float-card {
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
     }
 
     .blk-lp-hero-mute-btn {
@@ -119,7 +134,14 @@
         letter-spacing: 0.14em;
         text-transform: uppercase;
         cursor: pointer;
-        transition: background 0.2s ease, color 0.2s ease;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease, background 0.2s ease, color 0.2s ease;
+    }
+
+    .blk-lp-hero-frame.is-video:hover .blk-lp-hero-mute-btn {
+        opacity: 1;
+        pointer-events: auto;
     }
 
     .blk-lp-hero-mute-btn:hover {
@@ -154,6 +176,7 @@
         border: 0;
         object-fit: cover;
         display: block;
+        pointer-events: none;
     }
 
     .blk-lp-vid-cap {
@@ -1318,7 +1341,8 @@
                         @if ($heroVideo)
                             <div class="blk-lp-hero-frame is-video {{ $heroVideo['is_vertical'] ? '' : 'is-landscape-video' }}">
                                 @if ($heroVideo['type'] === 'mp4')
-                                    <video id="lp-hero-video" autoplay muted loop playsinline poster="{{ $heroImg }}">
+                                    <video id="lp-hero-video" autoplay muted loop playsinline poster="{{ $heroImg }}"
+                                           onmouseenter="this.controls=true" onmouseleave="this.controls=false">
                                         <source src="{{ $heroVideo['embed_url'] }}" type="video/mp4">
                                     </video>
                                     <button type="button" class="blk-lp-hero-mute-btn" onclick="(function(b){var v=document.getElementById('lp-hero-video'); if(!v) return; v.muted=!v.muted; b.innerHTML=v.muted ? '<i class=\'las la-volume-mute\'></i> Sound' : '<i class=\'las la-volume-up\'></i> Mute';})(this)">

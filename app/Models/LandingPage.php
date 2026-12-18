@@ -56,6 +56,8 @@ class LandingPage extends Model
                 'rel' => 0,
                 'modestbranding' => 1,
                 'playsinline' => 1,
+                'iv_load_policy' => 3,
+                'controls' => 1,
             ];
             if ($autoplay) {
                 $params['autoplay'] = 1;

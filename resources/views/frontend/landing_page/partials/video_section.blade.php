@@ -13,7 +13,8 @@
                         <div class="blk-lp-vid-card">
                             <div class="blk-lp-vid-stage {{ $p['is_vertical'] ? 'is-vertical' : '' }}">
                                 @if ($p['type'] === 'mp4')
-                                    <video controls playsinline preload="metadata" poster="{{ $posterImg }}">
+                                    <video autoplay muted loop playsinline preload="metadata" poster="{{ $posterImg }}"
+                                           onmouseenter="this.controls=true" onmouseleave="this.controls=false">
                                         <source src="{{ $p['embed_url'] }}" type="video/mp4">
                                     </video>
                                 @else
@@ -39,7 +40,8 @@
                             <div class="blk-lp-vid-card h-100">
                                 <div class="blk-lp-vid-stage {{ $p['is_vertical'] ? 'is-vertical' : '' }}">
                                     @if ($p['type'] === 'mp4')
-                                        <video controls playsinline preload="metadata" poster="{{ $posterImg }}">
+                                        <video autoplay muted loop playsinline preload="metadata" poster="{{ $posterImg }}"
+                                               onmouseenter="this.controls=true" onmouseleave="this.controls=false">
                                             <source src="{{ $p['embed_url'] }}" type="video/mp4">
                                         </video>
                                     @else
