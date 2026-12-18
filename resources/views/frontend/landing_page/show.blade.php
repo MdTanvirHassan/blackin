@@ -141,13 +141,7 @@
 
     .blk-lp-hero-frame.is-video iframe,
     .blk-lp-vid-stage iframe {
-        transform: scale(1.14);
-        transition: transform 0.35s ease;
-    }
-
-    .blk-lp-hero-frame.is-video:hover iframe,
-    .blk-lp-vid-stage:hover iframe {
-        transform: scale(1.02);
+        transform: none;
     }
 
     .blk-lp-vid-hover-bar {
