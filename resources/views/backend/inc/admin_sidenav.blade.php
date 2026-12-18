@@ -1822,6 +1822,12 @@
                                         <span class="aiz-side-nav-text">{{translate('Pages')}}</span>
                                     </a>
                                 </li>
+                                <li class="aiz-side-nav-item">
+                                    <a href="{{ route('landing_pages.index') }}"
+                                        class="aiz-side-nav-link {{ areActiveRoutes(['landing_pages.index', 'landing_pages.create', 'landing_pages.edit']) }}">
+                                        <span class="aiz-side-nav-text">{{ translate('Landing Pages') }}</span>
+                                    </a>
+                                </li>
                             @endcan
                             @can('website_appearance')
                                 <li class="aiz-side-nav-item">

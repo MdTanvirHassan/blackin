@@ -39,6 +39,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\NotificationTypeController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PickupPointController;
 use App\Http\Controllers\ProductBulkUploadController;
@@ -411,6 +412,17 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin', 'prevent-ba
         Route::controller(PageController::class)->group(function () {
             Route::get('/custom-pages/edit/{id}', 'edit')->name('custom-pages.edit');
             Route::get('/custom-pages/destroy/{id}', 'destroy')->name('custom-pages.destroy');
+        });
+
+        // Landing Pages Builder
+        Route::controller(LandingPageController::class)->group(function () {
+            Route::get('/landing-pages', 'index')->name('landing_pages.index');
+            Route::get('/landing-pages/create', 'create')->name('landing_pages.create');
+            Route::post('/landing-pages/store', 'store')->name('landing_pages.store');
+            Route::get('/landing-pages/edit/{id}', 'edit')->name('landing_pages.edit');
+            Route::post('/landing-pages/update/{id}', 'update')->name('landing_pages.update');
+            Route::get('/landing-pages/destroy/{id}', 'destroy')->name('landing_pages.destroy');
+            Route::post('/landing-pages/update-status', 'updateStatus')->name('landing_pages.update_status');
         });
     });
 

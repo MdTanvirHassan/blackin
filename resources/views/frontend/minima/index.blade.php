@@ -795,48 +795,41 @@
 <script>
     // Intersection Observer for scroll animations
     document.addEventListener('DOMContentLoaded', function() {
-        const isMobile = window.innerWidth <= 767;
-        const mobilePermanentSections = new Set();
-        
+        const animatedSections = document.querySelectorAll('.scroll-animate-section');
+
+        const revealSection = (section) => {
+            section.classList.add('is-visible');
+        };
+
+        if (!('IntersectionObserver' in window)) {
+            animatedSections.forEach(revealSection);
+            return;
+        }
+
         const observerOptions = {
             root: null,
-            rootMargin: '0px',
-            threshold: 0.1
+            rootMargin: '0px 0px 120px 0px',
+            threshold: 0
         };
 
         const observer = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
                 if (entry.isIntersecting) {
-                    // Add visible class when section enters viewport
-                    entry.target.classList.add('is-visible');
-                } else {
-                    // Don't remove class from mobile permanent sections (Featured Categories)
-                    if (!mobilePermanentSections.has(entry.target)) {
-                        entry.target.classList.remove('is-visible');
-                    }
+                    revealSection(entry.target);
+                    observer.unobserve(entry.target);
                 }
             });
         }, observerOptions);
 
-        // Observe all scroll-animate-section elements
-        const animatedSections = document.querySelectorAll('.scroll-animate-section');
         animatedSections.forEach((section, index) => {
-            // On mobile, make first section (Featured Categories) always visible
-            if (isMobile && index === 0) {
-                // Immediately add visible class for Featured Categories on mobile and keep it permanent
-                section.classList.add('is-visible');
-                mobilePermanentSections.add(section);
+            const rect = section.getBoundingClientRect();
+            const isInOrNearViewport = rect.top < window.innerHeight + 120 && rect.bottom > 0;
+
+            if (index === 0 || isInOrNearViewport) {
+                revealSection(section);
             } else {
-                // Desktop or other sections - check if in viewport
-                const rect = section.getBoundingClientRect();
-                const isInViewport = rect.top < window.innerHeight && rect.bottom > 0;
-                
-                if (isInViewport) {
-                    section.classList.add('is-visible');
-                }
+                observer.observe(section);
             }
-            
-            observer.observe(section);
         });
     });
 </script>

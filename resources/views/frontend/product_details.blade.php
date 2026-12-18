@@ -56,17 +56,32 @@
 @endsection
 
 @section('content')
-    <section class="mb-4 pt-3">
+<div class="blk-editorial-page blk-pdp-page">
+    <section class="mb-4">
         <div class="container">
-            <div class="bg-white py-3">
+            <ul class="breadcrumb">
+                <li class="breadcrumb-item">
+                    <a href="{{ route('home') }}">{{ translate('Home') }}</a>
+                </li>
+                @if ($detailedProduct->main_category)
+                    <li class="breadcrumb-item">
+                        <a href="{{ route('products.category', $detailedProduct->main_category->slug) }}">
+                            {{ $detailedProduct->main_category->getTranslation('name') }}
+                        </a>
+                    </li>
+                @endif
+                <li class="breadcrumb-item active">{{ $detailedProduct->getTranslation('name') }}</li>
+            </ul>
+
+            <div class="blk-pdp-main-card">
                 <div class="row">
                     <!-- Product Image Gallery -->
-                    <div class="col-xl-5 col-lg-6 mb-4">
+                    <div class="col-xl-5 col-lg-6 mb-4 mb-lg-0">
                         @include('frontend.product_details.image_gallery')
                     </div>
 
                     <!-- Product Details -->
-                    <div class="col-xl-7 col-lg-6">
+                    <div class="col-xl-7 col-lg-6 pl-lg-4">
                         @include('frontend.product_details.details')
                     </div>
                 </div>
@@ -123,7 +138,7 @@
             @endif
         </div>
     </section>
-
+</div>
 @endsection
 
 @section('modal')

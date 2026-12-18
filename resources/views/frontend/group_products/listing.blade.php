@@ -5,7 +5,7 @@
 
 @section('content')
 
-    <section class="mb-4 pt-4">
+    <section class="blk-editorial-page blk-listing-page">
         <div class="containerx sm-px-0 pt-2 p-2">
             <form class="" id="search-form" action="" method="GET">
                 <div class="row">

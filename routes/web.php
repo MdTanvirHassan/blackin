@@ -512,6 +512,8 @@ Route::controller(BlogController::class)->group(function () {
 
 });
 
+Route::get('/landing/{slug}', [\App\Http\Controllers\LandingPageController::class, 'show'])->name('landing_pages.show');
+
 Route::controller(PageController::class)->group(function () {
     //mobile app balnk page for webview
     Route::get('/mobile-page/{slug}', 'mobile_custom_page')->name('mobile.custom-pages');

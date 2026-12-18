@@ -3884,52 +3884,16 @@
                         if (data.redirect) {
                             window.location.href = data.redirect;
                         } else {
-                            // Show modal popup if modal_view is provided
-                            console.log('Modal view exists:', !!data.modal_view); // Debug log
-                            if (data.modal_view) {
-                                // Check if modal exists
-                                const modal = $('#addToCart');
-                                if (modal.length === 0) {
-                                    console.error('Add to cart modal not found');
-                                    // Fallback to notification
-                                    if (typeof AIZ !== 'undefined' && AIZ.plugins && AIZ.plugins.notify) {
-                                        AIZ.plugins.notify('success', data.message || '{{ translate('Bundle added to cart successfully.') }}');
-                                    }
-                                } else {
-                                    // Clear modal body
-                                    $('#addToCart-modal-body').html('');
-                                    // Remove modal-lg class for smaller modal
-                                    $('#modal-size').removeClass('modal-lg');
-                                    // Show preloader
-                                    $('.c-preloader').show();
-                                    // Set modal content
-                                    $('#addToCart-modal-body').html(data.modal_view);
-                                    // Hide preloader
-                                    $('.c-preloader').hide();
-                                    // Use setTimeout to ensure DOM is updated before showing modal
-                                    setTimeout(function() {
-                                        modal.modal('show');
-                                        // Initialize plugins if needed
-                                        if (typeof AIZ !== 'undefined') {
-                                            if (AIZ.plugins && AIZ.plugins.slickCarousel) {
-                                                AIZ.plugins.slickCarousel();
-                                            }
-                                            if (AIZ.extra && AIZ.extra.plusMinus) {
-                                                AIZ.extra.plusMinus();
-                                            }
-                                        }
-                                    }, 100);
-                                }
-                            } else {
-                                // Fallback: show notification if no modal
-                                if (typeof AIZ !== 'undefined' && AIZ.plugins && AIZ.plugins.notify) {
-                                    AIZ.plugins.notify('success', data.message || '{{ translate('Bundle added to cart successfully.') }}');
-                                }
-                            }
-                            
-                            // Update cart count without reload
+                            // Update cart drawer & count without reload
                             if (typeof updateNavCart === 'function' && data.nav_cart_view && data.cart_count !== undefined) {
                                 updateNavCart(data.nav_cart_view, data.cart_count);
+                            }
+
+                            // Open Slide-Out Cart Sidenav for Bundle / Group Products
+                            if (typeof openCartDrawer === 'function') {
+                                openCartDrawer();
+                            } else if (typeof AIZ !== 'undefined' && AIZ.plugins && AIZ.plugins.notify) {
+                                AIZ.plugins.notify('success', data.message || '{{ translate('Bundle added to cart successfully.') }}');
                             }
                             
                             // Google Tag Manager - AddToCart Event for Bundle/Group Products

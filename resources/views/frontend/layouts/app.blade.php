@@ -73,10 +73,11 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&family=IBM+Plex+Mono:wght@400;500&family=Jost:wght@300;400;500;600&family=Public+Sans:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
 
     <!-- CSS Files -->
     <link rel="stylesheet" href="{{ static_asset('assets/css/vendors.css') }}">
+    <link rel="stylesheet" href="{{ static_asset('assets/css/blackin-editorial-pages.css') }}">
     @if ($rtl == 1)
         <link rel="stylesheet" href="{{ static_asset('assets/css/bootstrap-rtl.min.css') }}">
     @endif
@@ -666,6 +667,10 @@
 
     @include('frontend.partials.account_delete_modal')
 
+    @include('frontend.partials.cart.cart_drawer')
+
+    @include('frontend.partials.voice_assistant')
+
     <div class="modal fade" id="addToCart">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-zoom product-modal" id="modal-size" role="document">
             <div class="modal-content position-relative">
@@ -892,39 +897,34 @@
         });
 
         function updateNavCart(view,count){
-            if (view && typeof view === 'string') {
+            if (count !== undefined && count !== null) {
                 $('.cart-count').html(count || 0);
-                
-                // Extract only the dropdown menu content from the view
-                // The view includes both the button and dropdown, we only need the dropdown
+                $('#cart_items_sidenav').html(count || 0);
+            }
+            if (view && typeof view === 'string') {
                 var $tempDiv = $('<div>').html(view);
-                
-                // Find the dropdown menu (it has class 'dropdown-menu' and id 'cart_items')
-                // Look for the div with both id="cart_items" and class="dropdown-menu"
-                var $dropdownMenu = $tempDiv.find('div#cart_items.dropdown-menu');
-                
-                if ($dropdownMenu.length > 0) {
-                    // Get the HTML content of the dropdown menu
-                    var cartItemsContent = $dropdownMenu.html();
-                    // Update the dropdown menu in the DOM
-                    // Use a more specific selector: find dropdown-menu inside nav-cart-box
-                    $('.nav-cart-box').find('div.dropdown-menu#cart_items').html(cartItemsContent);
+
+                // Sync Slide-Out Cart Sidenav Drawer
+                var $drawerPayload = $tempDiv.find('.blk-cart-drawer-payload').first();
+                if ($drawerPayload.length > 0 && $('#blk-cart-drawer-content').length > 0) {
+                    $('#blk-cart-drawer-content').html($drawerPayload.prop('outerHTML'));
+                    if (count === undefined || count === null) {
+                        var payloadCount = $drawerPayload.attr('data-cart-count');
+                        if (payloadCount !== undefined) {
+                            $('.cart-count').html(payloadCount);
+                            $('#cart_items_sidenav').html(payloadCount);
+                        }
+                    }
                 } else {
-                    // Fallback: try to find any dropdown menu with id cart_items
-                    var $anyDropdown = $tempDiv.find('.dropdown-menu#cart_items, #cart_items.dropdown-menu');
-                    if ($anyDropdown.length > 0) {
-                        $('.nav-cart-box').find('div.dropdown-menu#cart_items').html($anyDropdown.html());
-                    } else {
-                        // Last fallback: find any dropdown-menu
-                        var $fallbackDropdown = $tempDiv.find('.dropdown-menu').first();
-                        if ($fallbackDropdown.length > 0) {
-                            $('.nav-cart-box').find('div.dropdown-menu').first().html($fallbackDropdown.html());
-                        } else {
-                            console.warn('Could not find cart dropdown content in view');
+                    var $dropdownMenu = $tempDiv.find('div#cart_items.dropdown-menu, #cart_items.dropdown-menu, .dropdown-menu').first();
+                    if ($dropdownMenu.length > 0) {
+                        $('.nav-cart-box').find('div.dropdown-menu#cart_items').html($dropdownMenu.html());
+                        if ($('#blk-cart-drawer-content').length > 0) {
+                            $('#blk-cart-drawer-content').html($dropdownMenu.html());
                         }
                     }
                 }
-                
+
                 // Trigger lazy load for any new images
                 if (typeof lazyload !== 'undefined') {
                     lazyload();
@@ -935,11 +935,11 @@
         }
 
         function removeFromCart(key){
+            if (typeof setCartDrawerLoading === 'function') { setCartDrawerLoading(true); }
             $.post('{{ route('cart.removeFromCart') }}', {
                 _token  : AIZ.data.csrf,
                 id      :  key
             }, function(data){
-                // Handle both JSON and array responses
                 if (typeof data === 'string') {
                     try {
                         data = JSON.parse(data);
@@ -948,68 +948,59 @@
                         return;
                     }
                 }
-                
-                // Update cart dropdown and count
+
                 if (data.nav_cart_view && data.cart_count !== undefined) {
                     updateNavCart(data.nav_cart_view, data.cart_count);
                 }
-                
-                // Update cart details if provided
+
                 if (data.cart_view) {
                     $('#cart-details').html(data.cart_view);
                 }
-                
+
                 AIZ.plugins.notify('success', "{{ translate('Item has been removed from cart') }}");
-                
-                // Update sidenav cart count if element exists
-                var sidenavCount = $('#cart_items_sidenav');
-                if (sidenavCount.length > 0) {
-                    var currentCount = parseInt(sidenavCount.html()) || 0;
-                    sidenavCount.html(Math.max(0, currentCount - 1));
-                }
             }).fail(function(xhr) {
                 console.error('Error removing item from cart:', xhr);
                 AIZ.plugins.notify('danger', "{{ translate('An error occurred while removing the item') }}");
+            }).always(function() {
+                if (typeof setCartDrawerLoading === 'function') { setCartDrawerLoading(false); }
             });
         }
 
         // Accepts either composite key (group_product_id_hash) or just group_product_id
         function removeGroupProductFromCart(groupKey){
+            if (typeof setCartDrawerLoading === 'function') { setCartDrawerLoading(true); }
             $.post('{{ route('cart.removeGroupProductFromCart') }}', {
                 _token  : AIZ.data.csrf,
                 group_key  :  groupKey
             }, function(data){
-                // Handle both JSON and string responses
                 if (typeof data === 'string') {
                     try {
                         data = JSON.parse(data);
                     } catch(e) {
                         console.error('Error parsing removeGroupProductFromCart response:', e);
-                        // If parsing fails, try to update with empty cart
                         updateNavCart('', 0);
                         return;
                     }
                 }
-                
-                // Update cart dropdown and count
+
                 if (data.nav_cart_view && data.cart_count !== undefined) {
                     updateNavCart(data.nav_cart_view, data.cart_count);
                 } else if (data.nav_cart_view) {
-                    // If only nav_cart_view is provided, extract count from it
                     var $tempDiv = $('<div>').html(data.nav_cart_view);
                     var cartCount = $tempDiv.find('.cart-count').text() || 0;
                     updateNavCart(data.nav_cart_view, parseInt(cartCount) || 0);
                 }
-                
-                // Update cart details if provided
+
                 if (data.cart_view) {
                     $('#cart-details').html(data.cart_view);
                 }
-                
+
                 AIZ.plugins.notify('success', "{{ translate('Bundle has been removed from cart') }}");
             }).fail(function(xhr) {
                 console.error('Error removing group product:', xhr);
                 AIZ.plugins.notify('danger', "{{ translate('An error occurred while removing the bundle') }}");
+            }).always(function() {
+                if (typeof setCartDrawerLoading === 'function') { setCartDrawerLoading(false); }
             });
         }
 
@@ -1166,27 +1157,39 @@
 
             var $form = getOptionChoiceForm();
             if(checkAddToCartValidity($form)) {
-                $('#addToCart').modal();
-                $('.c-preloader').show();
+                var payload = $form.serializeArray();
+                if (typeof setCartDrawerLoading === 'function') { setCartDrawerLoading(true); }
                 $.ajax({
                     type:"POST",
                     url: '{{ route('cart.addToCart') }}',
-                    data: $form.serializeArray(),
+                    data: payload,
                     success: function(data){
-                       $('#addToCart-modal-body').html(null);
                        $('.c-preloader').hide();
-                       $('#modal-size').removeClass('modal-lg');
-                       $('#addToCart-modal-body').html(data.modal_view);
-                       AIZ.extra.plusMinus();
-                       AIZ.plugins.slickCarousel();
-                       updateNavCart(data.nav_cart_view,data.cart_count);
+                       if (data.status == 1) {
+                           if ($('#addToCart').length && $('#addToCart').hasClass('show')) {
+                               $('#addToCart').modal('hide');
+                           }
+                           updateNavCart(data.nav_cart_view, data.cart_count);
+                           if (typeof openCartDrawer === 'function') {
+                               openCartDrawer();
+                           }
+                       } else {
+                           $('#addToCart').modal('show');
+                           $('#addToCart-modal-body').html(null);
+                           $('#modal-size').removeClass('modal-lg');
+                           $('#addToCart-modal-body').html(data.modal_view);
+                           AIZ.extra.plusMinus();
+                           AIZ.plugins.slickCarousel();
+                       }
+                    },
+                    complete: function() {
+                        if (typeof setCartDrawerLoading === 'function') { setCartDrawerLoading(false); }
                     }
                 });
 
                 if ("{{ get_setting('facebook_pixel') }}" == 1){
                     // Facebook Pixel AddToCart Event
                     fbq('track', 'AddToCart', {content_type: 'product'});
-                    // Facebook Pixel AddToCart Event
                 }
             }
             else{
