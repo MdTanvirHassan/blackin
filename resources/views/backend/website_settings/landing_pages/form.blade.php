@@ -7,6 +7,7 @@
         ['title' => '', 'description' => ''],
         ['title' => '', 'description' => ''],
     ];
+    $videos = is_array($landing_page->videos_json) ? $landing_page->videos_json : [];
     $reviews = $landing_page->reviews_json ?: [
         ['name' => '', 'rating' => 5, 'comment' => ''],
     ];
@@ -102,6 +103,14 @@
                     </div>
 
                     <div class="form-group row">
+                        <label class="col-md-3 col-from-label">{{ translate('Main Hero Video (Optional)') }}</label>
+                        <div class="col-md-9">
+                            <input type="text" name="hero_video_url" class="form-control" value="{{ old('hero_video_url', $landing_page->hero_video_url) }}" placeholder="YouTube, YouTube Shorts, Vimeo, or direct .mp4 URL">
+                            <small class="text-muted">{{ translate('Shown prominently above the fold as soon as the page opens. Leave blank to display the Hero Banner Image instead.') }}</small>
+                        </div>
+                    </div>
+
+                    <div class="form-group row">
                         <label class="col-md-3 col-from-label">{{ translate('Lookbook Gallery') }}</label>
                         <div class="col-md-9">
                             <div class="input-group" data-toggle="aizuploader" data-type="image" data-multiple="true">
@@ -114,6 +123,45 @@
                             <div class="file-preview box sm"></div>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <!-- Additional Videos Repeater (Multiple Placements, Optional) -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="mb-0 h6">{{ translate('Additional Videos / Reels (Optional)') }}</h5>
+                        <small class="text-muted">{{ translate('Add videos anywhere on the page — sections only appear when a video is added.') }}</small>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-soft-primary" onclick="addVideoRow()">
+                        <i class="las la-plus"></i> {{ translate('Add Video') }}
+                    </button>
+                </div>
+                <div class="card-body" id="videos-container">
+                    @forelse ($videos as $v)
+                        <div class="row gutters-5 mb-2 video-row">
+                            <div class="col-md-3">
+                                <input type="text" name="video_titles[]" class="form-control" value="{{ $v['title'] ?? '' }}" placeholder="{{ translate('Video Title (optional)') }}">
+                            </div>
+                            <div class="col-md-5">
+                                <input type="text" name="video_urls[]" class="form-control" value="{{ $v['url'] ?? '' }}" placeholder="YouTube / Shorts / Vimeo / .mp4 URL">
+                            </div>
+                            <div class="col-md-3">
+                                <select name="video_positions[]" class="form-control">
+                                    <option value="after_hero" {{ ($v['position'] ?? '') === 'after_hero' ? 'selected' : '' }}>{{ translate('Below Hero (Showcase)') }}</option>
+                                    <option value="before_order" {{ ($v['position'] ?? '') === 'before_order' ? 'selected' : '' }}>{{ translate('Before Order Box') }}</option>
+                                    <option value="after_order" {{ ($v['position'] ?? '') === 'after_order' ? 'selected' : '' }}>{{ translate('After Order Box (Reels)') }}</option>
+                                </select>
+                            </div>
+                            <div class="col-md-1">
+                                <button type="button" class="btn btn-icon btn-sm btn-soft-danger" onclick="this.closest('.video-row').remove()">
+                                    <i class="las la-times"></i>
+                                </button>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-muted fs-12 mb-0" id="videos-empty-note">{{ translate('No extra videos added yet. Click "+ Add Video" to place videos below the hero, before the order box, or after reviews.') }}</p>
+                    @endforelse
                 </div>
             </div>
 
@@ -246,6 +294,21 @@
 
 @section('script')
 <script>
+    function addVideoRow() {
+        $('#videos-empty-note').remove();
+        var html = '<div class="row gutters-5 mb-2 video-row">' +
+            '<div class="col-md-3"><input type="text" name="video_titles[]" class="form-control" placeholder="{{ translate('Video Title (optional)') }}"></div>' +
+            '<div class="col-md-5"><input type="text" name="video_urls[]" class="form-control" placeholder="YouTube / Shorts / Vimeo / .mp4 URL"></div>' +
+            '<div class="col-md-3"><select name="video_positions[]" class="form-control">' +
+                '<option value="after_hero">{{ translate('Below Hero (Showcase)') }}</option>' +
+                '<option value="before_order">{{ translate('Before Order Box') }}</option>' +
+                '<option value="after_order">{{ translate('After Order Box (Reels)') }}</option>' +
+            '</select></div>' +
+            '<div class="col-md-1"><button type="button" class="btn btn-icon btn-sm btn-soft-danger" onclick="this.closest(\'.video-row\').remove()"><i class="las la-times"></i></button></div>' +
+            '</div>';
+        $('#videos-container').append(html);
+    }
+
     function addHighlightRow() {
         var html = '<div class="row gutters-5 mb-2 highlight-row">' +
             '<div class="col-md-4"><input type="text" name="highlight_titles[]" class="form-control" placeholder="{{ translate('Highlight Title') }}"></div>' +

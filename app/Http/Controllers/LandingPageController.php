@@ -187,7 +187,28 @@ class LandingPageController extends Controller
             }
         }
 
-        return [
+        $videos = [];
+        $vTitles = $request->input('video_titles', []);
+        $vUrls = $request->input('video_urls', []);
+        $vPositions = $request->input('video_positions', []);
+        $allowedPositions = ['after_hero', 'before_order', 'after_order'];
+        foreach ($vUrls as $idx => $vUrl) {
+            $u = trim((string) $vUrl);
+            if ($u === '') {
+                continue;
+            }
+            $pos = (string) ($vPositions[$idx] ?? 'after_hero');
+            if (!in_array($pos, $allowedPositions, true)) {
+                $pos = 'after_hero';
+            }
+            $videos[] = [
+                'title' => trim((string) ($vTitles[$idx] ?? '')),
+                'url' => $u,
+                'position' => $pos,
+            ];
+        }
+
+        $payload = [
             'title' => $request->title,
             'slug' => $slug,
             'status' => $request->has('status') ? 1 : 0,
@@ -205,5 +226,14 @@ class LandingPageController extends Controller
             'meta_title' => $request->meta_title ?: $request->title,
             'meta_description' => $request->meta_description,
         ];
+
+        if (Schema::hasColumn('landing_pages', 'hero_video_url')) {
+            $payload['hero_video_url'] = trim((string) $request->hero_video_url) ?: null;
+        }
+        if (Schema::hasColumn('landing_pages', 'videos_json')) {
+            $payload['videos_json'] = $videos;
+        }
+
+        return $payload;
     }
 }

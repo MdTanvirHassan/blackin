@@ -13,6 +13,26 @@
     $highlights = is_array($landing_page->highlights_json) ? $landing_page->highlights_json : [];
     $reviews = is_array($landing_page->reviews_json) ? $landing_page->reviews_json : [];
 
+    // Optional Hero Video & Multi-Position Videos (render ONLY when added)
+    $heroVideo = \App\Models\LandingPage::parseVideoUrl($landing_page->hero_video_url ?? null, true);
+    $videosByPos = ['after_hero' => [], 'before_order' => [], 'after_order' => []];
+    if (is_array($landing_page->videos_json)) {
+        foreach ($landing_page->videos_json as $vItem) {
+            $parsed = \App\Models\LandingPage::parseVideoUrl($vItem['url'] ?? null, false);
+            if (!$parsed) {
+                continue;
+            }
+            $pos = $vItem['position'] ?? 'after_hero';
+            if (!isset($videosByPos[$pos])) {
+                $pos = 'after_hero';
+            }
+            $videosByPos[$pos][] = [
+                'title' => trim((string) ($vItem['title'] ?? '')),
+                'parsed' => $parsed,
+            ];
+        }
+    }
+
     // Build product gallery array for the Direct Order Studio
     $orderImages = [];
     if ($detailedProduct) {
@@ -59,6 +79,91 @@
     /* Keep high-converting landing pages free from distracting promo popups */
     .website-popup {
         display: none !important;
+    }
+
+    /* ===== CINEMA VIDEO SHOWCASE STYLES ===== */
+    .blk-lp-hero-frame.is-video {
+        background: #070707;
+        aspect-ratio: 4 / 5;
+    }
+
+    .blk-lp-hero-frame.is-video.is-landscape-video {
+        aspect-ratio: 16 / 10;
+    }
+
+    .blk-lp-hero-frame.is-video video,
+    .blk-lp-hero-frame.is-video iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        display: block;
+        object-fit: cover;
+    }
+
+    .blk-lp-hero-mute-btn {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        z-index: 6;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 13px;
+        border-radius: 999px;
+        border: 1px solid rgba(212, 168, 75, 0.55);
+        background: rgba(10, 10, 10, 0.78);
+        backdrop-filter: blur(8px);
+        color: #f4d996;
+        font-family: var(--lp-mono);
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .blk-lp-hero-mute-btn:hover {
+        background: var(--lp-gold);
+        color: #fff;
+    }
+
+    .blk-lp-vid-card {
+        background: #0d0c0b;
+        border: 1px solid rgba(212, 168, 75, 0.3);
+        overflow: hidden;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+    }
+
+    .blk-lp-vid-stage {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        background: #050505;
+    }
+
+    .blk-lp-vid-stage.is-vertical {
+        aspect-ratio: 9 / 16;
+    }
+
+    .blk-lp-vid-stage iframe,
+    .blk-lp-vid-stage video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        object-fit: cover;
+        display: block;
+    }
+
+    .blk-lp-vid-cap {
+        padding: 14px 18px;
+        font-family: var(--lp-mono);
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #e8cfa0;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
 
     .blk-lp {
@@ -1210,9 +1315,27 @@
 
                 <div class="col-lg-6">
                     <div class="blk-lp-hero-visual lp-hero-visual">
-                        <div class="blk-lp-hero-frame">
-                            <img src="{{ $heroImg }}" alt="{{ $landing_page->title }}" id="lp-hero-parallax-img">
-                        </div>
+                        @if ($heroVideo)
+                            <div class="blk-lp-hero-frame is-video {{ $heroVideo['is_vertical'] ? '' : 'is-landscape-video' }}">
+                                @if ($heroVideo['type'] === 'mp4')
+                                    <video id="lp-hero-video" autoplay muted loop playsinline poster="{{ $heroImg }}">
+                                        <source src="{{ $heroVideo['embed_url'] }}" type="video/mp4">
+                                    </video>
+                                    <button type="button" class="blk-lp-hero-mute-btn" onclick="(function(b){var v=document.getElementById('lp-hero-video'); if(!v) return; v.muted=!v.muted; b.innerHTML=v.muted ? '<i class=\'las la-volume-mute\'></i> Sound' : '<i class=\'las la-volume-up\'></i> Mute';})(this)">
+                                        <i class="las la-volume-mute"></i> Sound
+                                    </button>
+                                @else
+                                    <iframe src="{{ $heroVideo['embed_url'] }}"
+                                            title="{{ $landing_page->title }}"
+                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                            allowfullscreen></iframe>
+                                @endif
+                            </div>
+                        @else
+                            <div class="blk-lp-hero-frame">
+                                <img src="{{ $heroImg }}" alt="{{ $landing_page->title }}" id="lp-hero-parallax-img">
+                            </div>
+                        @endif
                         <div class="blk-lp-float-card">
                             <small>{{ translate('Blackin Studio Edition') }}</small>
                             <strong>{{ $detailedProduct ? $detailedProduct->getTranslation('name') : $landing_page->title }}</strong>
@@ -1235,6 +1358,18 @@
             @endfor
         </div>
     </div>
+
+    <!-- OPTIONAL VIDEO SLOT 1: RIGHT BELOW HERO (SHOWCASE FILM) -->
+    @include('frontend.landing_page.partials.video_section', [
+        'slotVideos' => $videosByPos['after_hero'],
+        'sectionId' => 'lp-video-showcase',
+        'kicker' => translate('Campaign Film'),
+        'headingMain' => translate('See It'),
+        'headingEm' => translate('In Motion'),
+        'darkTheme' => true,
+        'posterImg' => $heroImg,
+        'landingTitle' => $landing_page->title,
+    ])
 
     <!-- ACT III: KEY HIGHLIGHTS -->
     @if (count($highlights) > 0)
@@ -1339,6 +1474,18 @@
             </div>
         </div>
     </section>
+
+    <!-- OPTIONAL VIDEO SLOT 2: BEFORE DIRECT ORDER STUDIO (PRODUCT DEMO) -->
+    @include('frontend.landing_page.partials.video_section', [
+        'slotVideos' => $videosByPos['before_order'],
+        'sectionId' => 'lp-video-demo',
+        'kicker' => translate('Closer Look'),
+        'headingMain' => translate('Fit &'),
+        'headingEm' => translate('Details'),
+        'darkTheme' => false,
+        'posterImg' => $heroImg,
+        'landingTitle' => $landing_page->title,
+    ])
 
     <!-- ACT VI: ULTRA-FRIENDLY DIRECT ORDER STUDIO -->
     @if ($detailedProduct)
@@ -1491,6 +1638,18 @@
             </div>
         </section>
     @endif
+
+    <!-- OPTIONAL VIDEO SLOT 3: AFTER ORDER STUDIO (CUSTOMER REELS & UNBOXING) -->
+    @include('frontend.landing_page.partials.video_section', [
+        'slotVideos' => $videosByPos['after_order'],
+        'sectionId' => 'lp-video-reels',
+        'kicker' => translate('Real Lookbook'),
+        'headingMain' => translate('Reviews &'),
+        'headingEm' => translate('Reels'),
+        'darkTheme' => true,
+        'posterImg' => $heroImg,
+        'landingTitle' => $landing_page->title,
+    ])
 
     <!-- ACT VII: REVIEWS & FAQ -->
     <section class="blk-lp-sec" id="lp-reviews">

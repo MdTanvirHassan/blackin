@@ -16,10 +16,12 @@ class LandingPage extends Model
         'hero_title',
         'hero_subtitle',
         'hero_image',
+        'hero_video_url',
         'offer_badge',
         'cta_text',
         'product_id',
         'gallery_images',
+        'videos_json',
         'highlights_json',
         'reviews_json',
         'custom_html',
@@ -29,6 +31,7 @@ class LandingPage extends Model
 
     protected $casts = [
         'status' => 'boolean',
+        'videos_json' => 'array',
         'highlights_json' => 'array',
         'reviews_json' => 'array',
     ];
@@ -36,5 +39,58 @@ class LandingPage extends Model
     public function product()
     {
         return $this->belongsTo(Product::class, 'product_id');
+    }
+
+    public static function parseVideoUrl(?string $url, bool $autoplay = false): ?array
+    {
+        $url = trim((string) $url);
+        if ($url === '') {
+            return null;
+        }
+
+        // YouTube (standard, share link, embed, or Shorts)
+        if (preg_match('~(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{6,})~i', $url, $m)) {
+            $id = $m[1];
+            $isVertical = stripos($url, '/shorts/') !== false;
+            $params = [
+                'rel' => 0,
+                'modestbranding' => 1,
+                'playsinline' => 1,
+            ];
+            if ($autoplay) {
+                $params['autoplay'] = 1;
+                $params['mute'] = 1;
+                $params['loop'] = 1;
+                $params['playlist'] = $id;
+            }
+            return [
+                'type' => 'youtube',
+                'embed_url' => 'https://www.youtube.com/embed/' . $id . '?' . http_build_query($params),
+                'raw_url' => $url,
+                'is_vertical' => $isVertical,
+            ];
+        }
+
+        // Vimeo
+        if (preg_match('~vimeo\.com/(?:video/)?(\d+)~i', $url, $m)) {
+            $id = $m[1];
+            $params = $autoplay
+                ? ['autoplay' => 1, 'muted' => 1, 'loop' => 1, 'background' => 0]
+                : ['title' => 0, 'byline' => 0, 'portrait' => 0];
+            return [
+                'type' => 'vimeo',
+                'embed_url' => 'https://player.vimeo.com/video/' . $id . '?' . http_build_query($params),
+                'raw_url' => $url,
+                'is_vertical' => false,
+            ];
+        }
+
+        // Direct video file (.mp4, .webm, .ogg, .mov) or any direct URL
+        return [
+            'type' => 'mp4',
+            'embed_url' => $url,
+            'raw_url' => $url,
+            'is_vertical' => false,
+        ];
     }
 }
