@@ -1249,17 +1249,33 @@
         return steps;
     }
 
-    function autoAdvanceIfCurrent(stepKey) {
-        if (!state.voiceOn || !state.guideSteps.length) return;
-        const current = state.guideSteps[state.guideIndex];
-        if (!current || current.key !== stepKey) return;
-        if (state.guideIndex < state.guideSteps.length - 1) {
+    function findStepIndex(stepKey) {
+        return state.guideSteps.findIndex(function(s) { return s && s.key === stepKey; });
+    }
+
+    function jumpToStepKey(stepKey) {
+        if (!state.voiceOn) return;
+        if (!state.guideSteps.length) state.guideSteps = buildGuideSteps();
+        const idx = findStepIndex(stepKey);
+        if (idx >= 0 && idx !== state.guideIndex) {
+            state.pendingSpeakText = null;
+            showGuideStep(idx);
+        }
+    }
+
+    function advanceAfterStep(stepKey) {
+        if (!state.voiceOn) return;
+        if (!state.guideSteps.length) state.guideSteps = buildGuideSteps();
+        const idx = findStepIndex(stepKey);
+        if (idx >= 0 && idx < state.guideSteps.length - 1) {
+            const nextIdx = idx + 1;
+            if (state.guideIndex >= nextIdx) return;
             state.pendingSpeakText = null;
             setTimeout(function() {
-                if (state.voiceOn && state.guideSteps[state.guideIndex] && state.guideSteps[state.guideIndex].key === stepKey) {
-                    showGuideStep(state.guideIndex + 1);
+                if (state.voiceOn && state.guideIndex < nextIdx) {
+                    showGuideStep(nextIdx);
                 }
-            }, 350);
+            }, 300);
         }
     }
 
@@ -1268,18 +1284,31 @@
         if (watchersBound) return;
         watchersBound = true;
 
+        // Sync step immediately if customer clicks/focuses any field directly (e.g. skips pre-selected item)
+        document.addEventListener('focusin', function(ev) {
+            const t = ev.target;
+            if (!t || !state.voiceOn) return;
+            if (t.matches('#blk-dco-name, #blk-dco-form input[name="name"], #checkout-form input[name="name"], input[name="name"]#name')) {
+                jumpToStepKey('input_name');
+            } else if (t.matches('#blk-dco-phone, #blk-dco-form input[name="phone"], #checkout-form input[name="phone"], input[name="phone"]#phone')) {
+                jumpToStepKey('input_phone');
+            } else if (t.matches('#blk-dco-address, #blk-dco-form textarea[name="address"], #checkout-form textarea[name="address"], textarea[name="address"]#address')) {
+                jumpToStepKey('input_address');
+            }
+        });
+
         // Product page & Landing page (Single, Multi-Product, Group Bundle)
         document.addEventListener('change', function(ev) {
             const t = ev.target;
             if (!t || !state.voiceOn) return;
             if (t.matches('#option-choice-form input[name^="attribute_id_"]')) {
-                autoAdvanceIfCurrent('prod_size');
+                advanceAfterStep('prod_size');
             } else if (t.matches('#option-choice-form input[name="color"]')) {
-                autoAdvanceIfCurrent('prod_color');
+                advanceAfterStep('prod_color');
             } else if (t.matches('#lp-order-box .blk-dco-prod-check, #lp-order-box .blk-dco-variant, #lp-order-box .blk-dco-slot-prod, #lp-order-box .blk-dco-slot-variant, #lp-order-box .blk-dco-qty-input')) {
-                autoAdvanceIfCurrent('dco_items');
+                advanceAfterStep('dco_items');
             } else if (t.matches('#blk-dco-form input[name="deliveryOption"], #blk-dco-form input[name="payment_option"]')) {
-                autoAdvanceIfCurrent('dco_delivery');
+                advanceAfterStep('dco_delivery');
             }
         });
 
@@ -1287,7 +1316,12 @@
             if (!state.voiceOn) return;
             const cartBtn = ev.target.closest('.add-to-cart, .bundle-action-trigger[data-action="add_to_cart"]');
             if (cartBtn) {
-                autoAdvanceIfCurrent('prod_cart');
+                advanceAfterStep('prod_cart');
+                return;
+            }
+            const radioCard = ev.target.closest('#blk-dco-form .blk-dco-radio-card');
+            if (radioCard) {
+                advanceAfterStep('dco_delivery');
             }
         });
 
@@ -1297,20 +1331,20 @@
             const t = ev.target;
             if (!t || !state.voiceOn) return;
             const val = (t.value || '').trim();
-            if (t.matches('#blk-dco-form input[name="phone"], #checkout-form input[name="phone"], input[name="phone"]#phone')) {
+            if (t.matches('#blk-dco-phone, #blk-dco-form input[name="phone"], #checkout-form input[name="phone"], input[name="phone"]#phone')) {
                 const digits = val.replace(/\D/g, '');
                 if (digits.length >= 11) {
-                    autoAdvanceIfCurrent('input_phone');
+                    advanceAfterStep('input_phone');
                 }
-            } else if (t.matches('#blk-dco-form input[name="name"], #checkout-form input[name="name"], input[name="name"]#name')) {
+            } else if (t.matches('#blk-dco-name, #blk-dco-form input[name="name"], #checkout-form input[name="name"], input[name="name"]#name')) {
                 clearTimeout(typingTimer);
                 if (val.length >= 3) {
-                    typingTimer = setTimeout(function() { autoAdvanceIfCurrent('input_name'); }, 1400);
+                    typingTimer = setTimeout(function() { advanceAfterStep('input_name'); }, 1200);
                 }
-            } else if (t.matches('#blk-dco-form textarea[name="address"], #checkout-form textarea[name="address"], textarea[name="address"]#address')) {
+            } else if (t.matches('#blk-dco-address, #blk-dco-form textarea[name="address"], #checkout-form textarea[name="address"], textarea[name="address"]#address')) {
                 clearTimeout(typingTimer);
-                if (val.length >= 8) {
-                    typingTimer = setTimeout(function() { autoAdvanceIfCurrent('input_address'); }, 1800);
+                if (val.length >= 6) {
+                    typingTimer = setTimeout(function() { advanceAfterStep('input_address'); }, 1500);
                 }
             }
         });
@@ -1320,12 +1354,12 @@
             if (!t || !state.voiceOn) return;
             const val = (t.value || '').trim();
             if (!val) return;
-            if (t.matches('#blk-dco-form input[name="name"], #checkout-form input[name="name"], input[name="name"]#name')) {
-                autoAdvanceIfCurrent('input_name');
-            } else if (t.matches('#blk-dco-form input[name="phone"], #checkout-form input[name="phone"], input[name="phone"]#phone')) {
-                if (val.replace(/\D/g, '').length >= 10) autoAdvanceIfCurrent('input_phone');
-            } else if (t.matches('#blk-dco-form textarea[name="address"], #checkout-form textarea[name="address"], textarea[name="address"]#address')) {
-                autoAdvanceIfCurrent('input_address');
+            if (t.matches('#blk-dco-name, #blk-dco-form input[name="name"], #checkout-form input[name="name"], input[name="name"]#name')) {
+                advanceAfterStep('input_name');
+            } else if (t.matches('#blk-dco-phone, #blk-dco-form input[name="phone"], #checkout-form input[name="phone"], input[name="phone"]#phone')) {
+                if (val.replace(/\D/g, '').length >= 10) advanceAfterStep('input_phone');
+            } else if (t.matches('#blk-dco-address, #blk-dco-form textarea[name="address"], #checkout-form textarea[name="address"], textarea[name="address"]#address')) {
+                advanceAfterStep('input_address');
             }
         }, true);
     }
@@ -1628,10 +1662,15 @@
     document.addEventListener('DOMContentLoaded', function() {
         syncUI();
         attachAutoAdvanceWatchers();
-        if (localStorage.getItem('blk_voice_active') === '1') {
-            setTimeout(function() {
-                enableVoiceAndGuide(true);
-            }, 350);
+        const savedState = localStorage.getItem('blk_voice_active');
+        if (savedState === '1') {
+            setTimeout(function() { enableVoiceAndGuide(true); }, 300);
+        } else if (savedState !== '0' && navigator.permissions && navigator.permissions.query) {
+            navigator.permissions.query({ name: 'microphone' }).then(function(perm) {
+                if (perm.state === 'granted') {
+                    enableVoiceAndGuide(true);
+                }
+            }).catch(function() {});
         }
     });
 
