@@ -592,6 +592,10 @@
                                 @if ($gp->slots->count() > 0)
                                     <div class="blk-dco-slot-box">
                                         @foreach ($gp->slots as $slot)
+                                            @php
+                                                $firstSlotProd = $slot->slotItems->first()?->product;
+                                                $firstSlotImg = $firstSlotProd ? uploaded_asset($firstSlotProd->thumbnail_img) : static_asset('assets/img/placeholder.jpg');
+                                            @endphp
                                             <div class="blk-dco-slot-row" data-slot-id="{{ $slot->id }}">
                                                 <div class="blk-dco-slot-label">
                                                     {{ $slot->name ?: translate('Bundle Item') }}
@@ -599,19 +603,26 @@
                                                         <span style="color:#2f855a;">({{ translate('Free') }})</span>
                                                     @endif
                                                 </div>
-                                                <select class="blk-dco-select blk-dco-slot-prod" onchange="blkDcoPopulateSlotVariants(this)">
-                                                    @foreach ($slot->slotItems as $si)
-                                                        @if ($si->product)
-                                                            @php
-                                                                $sVariants = $si->product->stocks->map(fn($st) => $st->variant)->filter()->values()->all();
-                                                            @endphp
-                                                            <option value="{{ $si->product->id }}" data-variants='@json($sVariants)'>
-                                                                {{ $si->product->getTranslation('name') }}
-                                                            </option>
-                                                        @endif
-                                                    @endforeach
-                                                </select>
-                                                <select class="blk-dco-select blk-dco-slot-variant"></select>
+                                                <div class="d-flex align-items-center" style="gap:10px; grid-column: 1 / -1;">
+                                                    <img src="{{ $firstSlotImg }}"
+                                                         alt="Selected item"
+                                                         class="blk-dco-slot-thumb"
+                                                         style="width:46px; height:54px; object-fit:cover; border-radius:8px; border:1px solid rgba(184,137,44,0.35); flex-shrink:0; background:#f4f0e8;">
+                                                    <select class="blk-dco-select blk-dco-slot-prod" style="flex:1.4;" onchange="blkDcoPopulateSlotVariants(this)">
+                                                        @foreach ($slot->slotItems as $si)
+                                                            @if ($si->product)
+                                                                @php
+                                                                    $sVariants = $si->product->stocks->map(fn($st) => $st->variant)->filter()->values()->all();
+                                                                    $sImg = uploaded_asset($si->product->thumbnail_img);
+                                                                @endphp
+                                                                <option value="{{ $si->product->id }}" data-variants='@json($sVariants)' data-img="{{ $sImg }}">
+                                                                    {{ $si->product->getTranslation('name') }}
+                                                                </option>
+                                                            @endif
+                                                        @endforeach
+                                                    </select>
+                                                    <select class="blk-dco-select blk-dco-slot-variant" style="flex:1;"></select>
+                                                </div>
                                             </div>
                                         @endforeach
                                     </div>
@@ -772,12 +783,26 @@
             </div>
         </div>
 
-        <div style="background:rgba(255,255,255,0.05); border-radius:12px; padding:14px; font-size:13px; margin-bottom:16px; border:1px solid rgba(255,255,255,0.08);">
-            <div class="mb-1"><strong>{{ translate('Name') }}:</strong> <span id="blk-dco-res-name"></span></div>
-            <div class="mb-1"><strong>{{ translate('Phone') }}:</strong> <span id="blk-dco-res-phone"></span></div>
-            <div class="mb-2"><strong>{{ translate('Address') }}:</strong> <span id="blk-dco-res-address"></span></div>
-            <div id="blk-dco-res-items" style="border-top:1px dashed rgba(255,255,255,0.14); padding-top:8px; margin-top:8px;"></div>
-            <div style="display:flex; justify-content:space-between; margin-top:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.14); font-size:15px; font-weight:700; color:#f0d084;">
+        <div style="background:rgba(255,255,255,0.05); border-radius:12px; padding:14px; font-size:13px; margin-bottom:16px; border:1px solid rgba(255,255,255,0.08); max-height:52vh; overflow-y:auto;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; margin-bottom:10px;">
+                <div><strong>{{ translate('Name') }}:</strong> <span id="blk-dco-res-name"></span></div>
+                <div><strong>{{ translate('Phone') }}:</strong> <span id="blk-dco-res-phone"></span></div>
+                <div><strong>{{ translate('Date') }}:</strong> <span id="blk-dco-res-date"></span></div>
+                <div><strong>{{ translate('Payment') }}:</strong> <span id="blk-dco-res-payment"></span></div>
+                <div style="grid-column:1 / -1;"><strong>{{ translate('Address') }}:</strong> <span id="blk-dco-res-address"></span></div>
+            </div>
+            <div id="blk-dco-res-items" style="border-top:1px dashed rgba(255,255,255,0.16); padding-top:10px; margin-top:8px;"></div>
+            <div style="border-top:1px solid rgba(255,255,255,0.12); margin-top:10px; padding-top:8px; font-size:12.5px; color:rgba(244,240,232,0.8);">
+                <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                    <span>{{ translate('Items Subtotal') }}</span>
+                    <span id="blk-dco-res-subtotal"></span>
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                    <span>{{ translate('Delivery Charge') }}</span>
+                    <span id="blk-dco-res-shipping"></span>
+                </div>
+            </div>
+            <div style="display:flex; justify-content:space-between; padding-top:8px; border-top:1px solid rgba(255,255,255,0.18); font-size:15px; font-weight:700; color:#f0d084;">
                 <span>{{ translate('Total Payable') }}</span>
                 <span id="blk-dco-res-total"></span>
             </div>
@@ -834,6 +859,10 @@
         const varSel = row ? row.querySelector('.blk-dco-slot-variant') : null;
         if (!varSel) return;
         const opt = prodSel.options[prodSel.selectedIndex];
+        const thumb = row ? row.querySelector('.blk-dco-slot-thumb') : null;
+        if (thumb && opt && opt.getAttribute('data-img')) {
+            thumb.src = opt.getAttribute('data-img');
+        }
         let variants = [];
         try { variants = JSON.parse(opt.getAttribute('data-variants') || '[]'); } catch (e) {}
         varSel.innerHTML = '';
@@ -970,14 +999,51 @@
             document.getElementById('blk-dco-res-name').textContent = data.customer_name || '';
             document.getElementById('blk-dco-res-phone').textContent = data.phone || '';
             document.getElementById('blk-dco-res-address').textContent = data.address || '';
+            document.getElementById('blk-dco-res-date').textContent = data.order_date || '';
+            document.getElementById('blk-dco-res-payment').textContent = data.payment_method || '';
+            document.getElementById('blk-dco-res-subtotal').textContent = data.subtotal || '';
+            document.getElementById('blk-dco-res-shipping').textContent = data.delivery_charge || '';
             document.getElementById('blk-dco-res-total').textContent = data.grand_total || '';
             if (data.track_url) document.getElementById('blk-dco-res-track').href = data.track_url;
 
             const itemsBox = document.getElementById('blk-dco-res-items');
             itemsBox.innerHTML = (data.items || []).map(function(it) {
-                return '<div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>' +
-                    it.name + (it.variant ? ' (' + it.variant + ')' : '') + ' × ' + it.quantity +
-                    '</span><span>' + sym + Number(it.subtotal).toFixed(2) + '</span></div>';
+                const imgHtml = it.image
+                    ? '<img src="' + it.image + '" alt="" style="width:46px;height:54px;object-fit:cover;border-radius:8px;border:1px solid rgba(212,175,106,0.35);flex-shrink:0;">'
+                    : '';
+                let slotsHtml = '';
+                if (Array.isArray(it.slot_items) && it.slot_items.length) {
+                    slotsHtml = '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,0.12);display:flex;flex-direction:column;gap:6px;">' +
+                        it.slot_items.map(function(s) {
+                            const sImg = s.image
+                                ? '<img src="' + s.image + '" alt="" style="width:32px;height:38px;object-fit:cover;border-radius:6px;border:1px solid rgba(255,255,255,0.15);flex-shrink:0;">'
+                                : '';
+                            const freeTag = s.is_free
+                                ? ' <span style="background:rgba(47,133,90,0.28);color:#68d391;font-size:10px;padding:1px 6px;border-radius:999px;font-weight:600;">FREE</span>'
+                                : '';
+                            return '<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:rgba(244,240,232,0.88);">' +
+                                sImg +
+                                '<div><div>' + s.name + freeTag + '</div>' +
+                                (s.variant ? '<div style="font-size:11px;color:rgba(244,240,232,0.6);">Size/Variant: ' + s.variant + '</div>' : '') +
+                                '</div></div>';
+                        }).join('') +
+                    '</div>';
+                }
+                return '<div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px;margin-bottom:8px;">' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
+                        '<div style="display:flex;align-items:center;gap:10px;">' +
+                            imgHtml +
+                            '<div>' +
+                                '<div style="font-weight:600;color:#fff;">' + it.name + '</div>' +
+                                '<div style="font-size:11.5px;color:rgba(244,240,232,0.68);">' +
+                                    (it.variant ? it.variant + ' · ' : '') + 'Qty: ' + it.quantity +
+                                '</div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div style="font-weight:600;color:#f0d084;white-space:nowrap;">' + sym + Number(it.subtotal).toFixed(2) + '</div>' +
+                    '</div>' +
+                    slotsHtml +
+                '</div>';
             }).join('');
 
             document.getElementById('blk-dco-success-modal').classList.add('is-open');

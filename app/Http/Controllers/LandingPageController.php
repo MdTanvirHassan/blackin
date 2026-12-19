@@ -376,8 +376,10 @@ class LandingPageController extends Controller
                 $itemsSummary[] = [
                     'name' => $product->getTranslation('name'),
                     'variant' => $variant,
+                    'image' => uploaded_asset($product->thumbnail_img),
                     'quantity' => $qty,
                     'subtotal' => round(($unitPrice + $tax) * $qty, 2),
+                    'slot_items' => [],
                 ];
             }
 
@@ -469,11 +471,23 @@ class LandingPageController extends Controller
                     $createdCartIds[] = $cart->id;
                 }
 
+                $slotDetails = [];
+                foreach ($slotSelections as $sel) {
+                    $slotDetails[] = [
+                        'name' => $sel['product']->getTranslation('name'),
+                        'variant' => $sel['variant'],
+                        'image' => uploaded_asset($sel['product']->thumbnail_img),
+                        'is_free' => (bool) $sel['slot']->is_free,
+                    ];
+                }
+
                 $itemsSummary[] = [
                     'name' => $groupProduct->name . ' (' . translate('Bundle') . ')',
                     'variant' => count($slotSelections) . ' ' . translate('items'),
+                    'image' => uploaded_asset($groupProduct->thumbnail_img),
                     'quantity' => $bundleQty,
                     'subtotal' => round($targetTotal * $bundleQty, 2),
+                    'slot_items' => $slotDetails,
                 ];
             }
 
@@ -527,7 +541,10 @@ class LandingPageController extends Controller
                     'success' => true,
                     'mode' => 'cod',
                     'order_code' => $orderCode,
+                    'order_date' => date('d M Y, h:i A'),
+                    'payment_method' => translate('Cash on Delivery'),
                     'combined_order_id' => $combinedOrder->id,
+                    'subtotal' => single_price(max(0, $combinedOrder->grand_total - $shippingCost)),
                     'grand_total' => single_price($combinedOrder->grand_total),
                     'delivery_charge' => single_price($shippingCost),
                     'customer_name' => $validated['name'],
