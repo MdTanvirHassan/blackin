@@ -1065,18 +1065,23 @@
         const checkoutName = document.querySelector('#checkout-form input[name="name"], input[name="name"]#name');
 
         if (dcoForm) {
-            const itemsCol = document.querySelector('#lp-order-box .blk-dco-items-col') || document.getElementById('lp-order-box');
-            const nameEl = dcoForm.querySelector('input[name="name"]');
-            const phoneEl = dcoForm.querySelector('input[name="phone"]');
-            const addrEl = dcoForm.querySelector('textarea[name="address"]');
-            const deliveryEl = dcoForm.querySelector('input[name="zone_id"]')?.closest('.blk-dco-field') || dcoForm.querySelector('.blk-dco-radio-card');
-            const submitBtn = document.getElementById('blk-dco-submit') || dcoForm.querySelector('button[type="submit"]');
+            const itemsCol = document.querySelector('#lp-order-box .col-lg-7, #lp-order-box .blk-dco-prod-card, #lp-order-box');
+            const nameEl = document.getElementById('blk-dco-name') || dcoForm.querySelector('input[name="name"]');
+            const phoneEl = document.getElementById('blk-dco-phone') || dcoForm.querySelector('input[name="phone"]');
+            const addrEl = document.getElementById('blk-dco-address') || dcoForm.querySelector('textarea[name="address"]');
+            const deliveryEl = dcoForm.querySelector('.blk-dco-zone-grid') || dcoForm.querySelector('input[name="deliveryOption"]')?.closest('.blk-dco-radio-card');
+            const submitBtn = document.getElementById('blk-dco-submit-btn') || dcoForm.querySelector('button[type="submit"]');
+            const hasBundles = !!document.querySelector('#lp-order-box .blk-dco-slot-prod');
 
             steps.push({
                 key: 'dco_items',
                 el: itemsCol || dcoForm,
-                bn: 'প্রথমে আপনার পছন্দের প্রোডাক্ট বা বান্ডেল এবং সাইজ সিলেক্ট করুন।',
-                en: 'First, select your preferred product or bundle and size.',
+                bn: hasBundles
+                    ? 'প্রথমে বান্ডেলের স্লটগুলো থেকে আপনার পছন্দের প্রোডাক্ট ও সাইজ সিলেক্ট করুন।'
+                    : 'প্রথমে আপনার পছন্দের প্রোডাক্ট এবং সাইজ সিলেক্ট করুন।',
+                en: hasBundles
+                    ? 'First, select your preferred products and sizes for each bundle slot.'
+                    : 'First, select your preferred product and size.',
                 suggestions: [suggestion('সিলেক্ট হয়ে গেছে', 'Selection done', ['সিলেক্ট', 'হয়ে গেছে', 'done', 'next'], function() { return true; })]
             });
             if (nameEl) {
@@ -1263,7 +1268,7 @@
         if (watchersBound) return;
         watchersBound = true;
 
-        // Product page: Size, Color, Add to Cart
+        // Product page & Landing page (Single, Multi-Product, Group Bundle)
         document.addEventListener('change', function(ev) {
             const t = ev.target;
             if (!t || !state.voiceOn) return;
@@ -1271,9 +1276,9 @@
                 autoAdvanceIfCurrent('prod_size');
             } else if (t.matches('#option-choice-form input[name="color"]')) {
                 autoAdvanceIfCurrent('prod_color');
-            } else if (t.matches('#lp-order-box .blk-dco-prod-chk, #lp-order-box .blk-dco-variant-select, #lp-order-box .blk-dco-bundle-chk, #lp-order-box .blk-dco-slot-prod, #lp-order-box .blk-dco-slot-var')) {
+            } else if (t.matches('#lp-order-box .blk-dco-prod-check, #lp-order-box .blk-dco-variant, #lp-order-box .blk-dco-slot-prod, #lp-order-box .blk-dco-slot-variant, #lp-order-box .blk-dco-qty-input')) {
                 autoAdvanceIfCurrent('dco_items');
-            } else if (t.matches('#blk-dco-form input[name="zone_id"], #blk-dco-form input[name="payment_option"]')) {
+            } else if (t.matches('#blk-dco-form input[name="deliveryOption"], #blk-dco-form input[name="payment_option"]')) {
                 autoAdvanceIfCurrent('dco_delivery');
             }
         });
@@ -1420,19 +1425,18 @@
             showGuideStep(index);
         };
 
-        if (autoResume) {
+        if (autoResume || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             activate();
-            return;
-        }
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            permissionMessage({ name: 'unsupported' });
             return;
         }
         const ask = navigator.mediaDevices.getUserMedia({ audio: true });
         ask.then(function(stream) {
             stream.getTracks().forEach(function(track) { track.stop(); });
             activate();
-        }).catch(permissionMessage);
+        }).catch(function() {
+            // Even if mic permission is denied/unavailable, still run full audio TTS + auto-advance guide!
+            activate();
+        });
     }
 
     function disableVoice(clearPersist) {
