@@ -26,8 +26,50 @@
             </a>
         </div>
     @endif
-    <div class="card-header">
-        <h5 class="mb-0 h6">{{ translate('All Landing Pages') }}</h5>
+    <div class="card-header d-block d-md-flex align-items-center justify-content-between">
+        <div>
+            <h5 class="mb-0 h6">{{ translate('All Landing Pages') }}</h5>
+            @if (!empty($stats))
+                <div class="fs-12 text-muted mt-1">
+                    {{ translate('Total') }}: <strong>{{ $stats['total'] }}</strong> ·
+                    {{ translate('Published') }}: <strong class="text-success">{{ $stats['published'] }}</strong> ·
+                    {{ translate('Multi-Product') }}: <strong class="text-info">{{ $stats['multi_product'] }}</strong> ·
+                    {{ translate('Group Bundles') }}: <strong class="text-warning">{{ $stats['group_bundle'] }}</strong>
+                </div>
+            @endif
+        </div>
+        <form action="{{ route('landing_pages.index') }}" method="GET" class="mt-2 mt-md-0">
+            <div class="form-row align-items-center gutters-5">
+                <div class="col-auto">
+                    <input type="text"
+                           name="search"
+                           value="{{ request('search') }}"
+                           class="form-control form-control-sm"
+                           placeholder="{{ translate('Search title or slug...') }}">
+                </div>
+                <div class="col-auto">
+                    <select name="type" class="form-control form-control-sm">
+                        <option value="">{{ translate('All Types') }}</option>
+                        <option value="single" {{ request('type') === 'single' ? 'selected' : '' }}>{{ translate('Single Product') }}</option>
+                        <option value="multi_product" {{ request('type') === 'multi_product' ? 'selected' : '' }}>{{ translate('Multi-Product') }}</option>
+                        <option value="group" {{ request('type') === 'group' ? 'selected' : '' }}>{{ translate('Group Bundle') }}</option>
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <select name="status" class="form-control form-control-sm">
+                        <option value="">{{ translate('All Status') }}</option>
+                        <option value="1" {{ request('status') === '1' ? 'selected' : '' }}>{{ translate('Published') }}</option>
+                        <option value="0" {{ request('status') === '0' ? 'selected' : '' }}>{{ translate('Draft') }}</option>
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-sm btn-primary">{{ translate('Filter') }}</button>
+                    @if (request()->hasAny(['search', 'type', 'status']))
+                        <a href="{{ route('landing_pages.index') }}" class="btn btn-sm btn-soft-secondary">{{ translate('Reset') }}</a>
+                    @endif
+                </div>
+            </div>
+        </form>
     </div>
     <div class="card-body">
         <table class="table aiz-table mb-0">
@@ -35,14 +77,37 @@
                 <tr>
                     <th>#</th>
                     <th>{{ translate('Title') }}</th>
+                    <th data-breakpoints="md">{{ translate('Type') }}</th>
                     <th data-breakpoints="md">{{ translate('URL') }}</th>
-                    <th data-breakpoints="md">{{ translate('Linked Product') }}</th>
+                    <th data-breakpoints="md">{{ translate('Linked Products / Bundles') }}</th>
                     <th>{{ translate('Published') }}</th>
                     <th class="text-right">{{ translate('Actions') }}</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse ($landing_pages as $key => $page)
+                    @php
+                        $pIds = $page->resolvedProductIds();
+                        $gIds = $page->resolvedGroupProductIds();
+                        $hasP = count($pIds) > 0;
+                        $hasG = count($gIds) > 0;
+                        if ($hasP && $hasG) {
+                            $typeLabel = translate('Products + Bundles');
+                            $typeClass = 'badge-soft-primary';
+                        } elseif ($hasG) {
+                            $typeLabel = count($gIds) > 1 ? translate('Multi-Group Bundle') : translate('Group Bundle');
+                            $typeClass = 'badge-soft-warning';
+                        } elseif (count($pIds) > 1) {
+                            $typeLabel = translate('Multi-Product');
+                            $typeClass = 'badge-soft-info';
+                        } elseif ($hasP) {
+                            $typeLabel = translate('Single Product');
+                            $typeClass = 'badge-soft-success';
+                        } else {
+                            $typeLabel = translate('Editorial');
+                            $typeClass = 'badge-soft-secondary';
+                        }
+                    @endphp
                     <tr>
                         <td>{{ ($key + 1) + ($landing_pages->currentPage() - 1) * $landing_pages->perPage() }}</td>
                         <td>
@@ -52,12 +117,37 @@
                             @endif
                         </td>
                         <td>
-                            @php $publicUrl = route('landing_pages.show', $page->slug); @endphp
-                            <a href="{{ $publicUrl }}" target="_blank" class="text-primary fs-13">{{ $publicUrl }}</a>
+                            <span class="badge badge-inline {{ $typeClass }}">{{ $typeLabel }}</span>
                         </td>
                         <td>
-                            @if ($page->product)
-                                <span class="fs-13">{{ $page->product->getTranslation('name') }}</span>
+                            @php $publicUrl = route('landing_pages.show', $page->slug); @endphp
+                            <a href="{{ $publicUrl }}" target="_blank" class="text-primary fs-12">{{ $publicUrl }}</a>
+                        </td>
+                        <td>
+                            @if ($hasP || $hasG)
+                                <div class="d-flex flex-wrap" style="gap: 4px; max-width: 320px;">
+                                    @foreach (array_slice($pIds, 0, 3) as $pid)
+                                        @if (isset($productMap[$pid]))
+                                            <span class="badge badge-inline badge-soft-info fs-11">
+                                                {{ \Illuminate\Support\Str::limit($productMap[$pid]->getTranslation('name'), 28) }}
+                                            </span>
+                                        @endif
+                                    @endforeach
+                                    @if (count($pIds) > 3)
+                                        <span class="badge badge-inline badge-soft-secondary fs-11">+{{ count($pIds) - 3 }} {{ translate('more') }}</span>
+                                    @endif
+
+                                    @foreach (array_slice($gIds, 0, 3) as $gid)
+                                        @if (isset($groupProductMap[$gid]))
+                                            <span class="badge badge-inline badge-soft-warning fs-11">
+                                                <i class="las la-box-open"></i> {{ \Illuminate\Support\Str::limit($groupProductMap[$gid]->name, 28) }}
+                                            </span>
+                                        @endif
+                                    @endforeach
+                                    @if (count($gIds) > 3)
+                                        <span class="badge badge-inline badge-soft-secondary fs-11">+{{ count($gIds) - 3 }} {{ translate('more') }}</span>
+                                    @endif
+                                </div>
                             @else
                                 <span class="text-muted fs-12">{{ translate('None') }}</span>
                             @endif
@@ -68,9 +158,15 @@
                                 <span class="slider round"></span>
                             </label>
                         </td>
-                        <td class="text-right">
+                        <td class="text-right text-nowrap">
+                            <button type="button"
+                                    class="btn btn-soft-secondary btn-icon btn-circle btn-sm"
+                                    onclick="copyLandingUrl('{{ $publicUrl }}')"
+                                    title="{{ translate('Copy URL') }}">
+                                <i class="las la-copy"></i>
+                            </button>
                             <a class="btn btn-soft-info btn-icon btn-circle btn-sm"
-                               href="{{ route('landing_pages.show', $page->slug) }}"
+                               href="{{ $publicUrl }}"
                                target="_blank"
                                title="{{ translate('Preview') }}">
                                 <i class="las la-eye"></i>
@@ -90,8 +186,8 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="text-center py-4 text-muted">
-                            {{ translate('No landing pages created yet.') }}
+                        <td colspan="7" class="text-center py-4 text-muted">
+                            {{ translate('No landing pages found.') }}
                         </td>
                     </tr>
                 @endforelse
@@ -110,6 +206,22 @@
 
 @section('script')
 <script>
+    function copyLandingUrl(url) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(function() {
+                AIZ.plugins.notify('success', '{{ translate('Landing page URL copied') }}');
+            });
+        } else {
+            var tmp = document.createElement('input');
+            tmp.value = url;
+            document.body.appendChild(tmp);
+            tmp.select();
+            document.execCommand('copy');
+            document.body.removeChild(tmp);
+            AIZ.plugins.notify('success', '{{ translate('Landing page URL copied') }}');
+        }
+    }
+
     function updateLandingStatus(el) {
         var status = el.checked ? 1 : 0;
         $.post('{{ route('landing_pages.update_status') }}', {

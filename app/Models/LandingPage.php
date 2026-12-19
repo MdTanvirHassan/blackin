@@ -20,6 +20,8 @@ class LandingPage extends Model
         'offer_badge',
         'cta_text',
         'product_id',
+        'product_ids_json',
+        'group_product_ids_json',
         'gallery_images',
         'videos_json',
         'highlights_json',
@@ -31,6 +33,8 @@ class LandingPage extends Model
 
     protected $casts = [
         'status' => 'boolean',
+        'product_ids_json' => 'array',
+        'group_product_ids_json' => 'array',
         'videos_json' => 'array',
         'highlights_json' => 'array',
         'reviews_json' => 'array',
@@ -39,6 +43,21 @@ class LandingPage extends Model
     public function product()
     {
         return $this->belongsTo(Product::class, 'product_id');
+    }
+
+    public function resolvedProductIds(): array
+    {
+        $ids = is_array($this->product_ids_json) ? $this->product_ids_json : [];
+        if ($this->product_id && !in_array((int) $this->product_id, array_map('intval', $ids), true)) {
+            array_unshift($ids, (int) $this->product_id);
+        }
+        return array_values(array_unique(array_filter(array_map('intval', $ids))));
+    }
+
+    public function resolvedGroupProductIds(): array
+    {
+        $ids = is_array($this->group_product_ids_json) ? $this->group_product_ids_json : [];
+        return array_values(array_unique(array_filter(array_map('intval', $ids))));
     }
 
     public static function parseVideoUrl(?string $url, bool $autoplay = false): ?array

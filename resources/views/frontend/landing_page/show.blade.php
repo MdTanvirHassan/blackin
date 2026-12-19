@@ -1344,7 +1344,7 @@
                     @endif
 
                     <div class="blk-lp-cta-row lp-hero-stagger">
-                        @if ($detailedProduct)
+                        @if ($detailedProduct || (isset($lpProducts) && $lpProducts->count() > 0) || (isset($lpGroupProducts) && $lpGroupProducts->count() > 0))
                             <a href="#lp-order-box" class="blk-lp-btn-gold">
                                 <span>{{ $landing_page->cta_text ?: translate('Order Now') }}</span>
                                 <i class="las la-arrow-down"></i>
@@ -1562,157 +1562,8 @@
         'landingTitle' => $landing_page->title,
     ])
 
-    <!-- ACT VI: ULTRA-FRIENDLY DIRECT ORDER STUDIO -->
-    @if ($detailedProduct)
-        <section class="blk-lp-sec blk-lp-sec--stone" id="lp-order-box">
-            <div class="container">
-                <div class="text-center blk-lp-sec-head lp-reveal">
-                    <span class="blk-lp-sec-kicker">04 / {{ translate('Direct Order Studio') }}</span>
-                    <h2 class="blk-lp-sec-title">{{ translate('Select Your Fit &') }} <em>{{ translate('Order in Seconds') }}</em></h2>
-                </div>
-
-                <div class="blk-lp-order-studio lp-reveal">
-                    <div class="row no-gutters">
-                        <!-- Left: Clean Interactive Gallery -->
-                        <div class="col-lg-5">
-                            <div class="blk-lp-order-gallery">
-                                <div class="blk-lp-stage-main">
-                                    <img src="{{ $orderImages[0] }}" alt="{{ $detailedProduct->getTranslation('name') }}" id="lp-order-main-img">
-                                    @if ($landing_page->offer_badge)
-                                        <span class="blk-lp-stage-badge">{{ $landing_page->offer_badge }}</span>
-                                    @endif
-                                </div>
-                                @if (count($orderImages) > 1)
-                                    <div class="blk-lp-thumbs">
-                                        @foreach ($orderImages as $oIdx => $imgUrl)
-                                            <button type="button"
-                                                    class="blk-lp-thumb {{ $oIdx === 0 ? 'is-active' : '' }}"
-                                                    onclick="switchLpOrderImage('{{ $imgUrl }}', this)">
-                                                <img src="{{ $imgUrl }}" alt="Thumbnail {{ $oIdx + 1 }}">
-                                            </button>
-                                        @endforeach
-                                    </div>
-                                @endif
-                            </div>
-                        </div>
-
-                        <!-- Right: Friendly Variant Selector + Instant Order -->
-                        <div class="col-lg-7">
-                            <div class="blk-lp-order-panel">
-                                <h3 class="blk-lp-order-title">{{ $detailedProduct->getTranslation('name') }}</h3>
-
-                                <div class="blk-lp-order-rating">
-                                    <span class="stars">★★★★★</span>
-                                    <span>({{ $displayReviewCount }} {{ translate('Verified Reviews') }})</span>
-                                    <span>·</span>
-                                    <span style="color: #2f855a; font-weight: 600;">{{ translate('In Stock') }}</span>
-                                </div>
-
-                                <div class="blk-lp-order-price-box">
-                                    <span class="blk-lp-order-price" id="chosen_price">{{ home_discounted_price($detailedProduct) }}</span>
-                                    @if (home_price($detailedProduct) != home_discounted_price($detailedProduct))
-                                        <del style="color: var(--lp-muted); font-size: 18px;">{{ home_price($detailedProduct) }}</del>
-                                    @endif
-                                    <span id="chosen_price_div" class="d-none"></span>
-                                </div>
-
-                                <form id="option-choice-form">
-                                    @csrf
-                                    <input type="hidden" name="id" value="{{ $detailedProduct->id }}">
-
-                                    @if ($detailedProduct->digital == 0)
-                                        @if (!empty($choiceOptions))
-                                            @foreach ($choiceOptions as $choice)
-                                                <div class="blk-lp-step-label">
-                                                    <span>{{ translate('Select') }} {{ get_single_attribute_name($choice->attribute_id) }}</span>
-                                                    <a href="#lp-specs" style="color: var(--lp-gold); text-decoration: underline;">{{ translate('Size Guide') }}</a>
-                                                </div>
-                                                <div class="blk-lp-variant-group">
-                                                    @foreach ($choice->values as $vIdx => $value)
-                                                        <label class="blk-lp-variant-pill">
-                                                            <input type="radio"
-                                                                   name="attribute_id_{{ $choice->attribute_id }}"
-                                                                   value="{{ $value }}"
-                                                                   @if ($vIdx == 0) checked @endif>
-                                                            <span>{{ $value }}</span>
-                                                        </label>
-                                                    @endforeach
-                                                </div>
-                                            @endforeach
-                                        @endif
-
-                                        @if (!empty($colorOptions) && count($colorOptions) > 0)
-                                            <div class="blk-lp-step-label">
-                                                <span>{{ translate('Select Color') }}</span>
-                                            </div>
-                                            <div class="blk-lp-variant-group">
-                                                @foreach ($colorOptions as $cIdx => $color)
-                                                    <label class="blk-lp-variant-pill blk-lp-color-pill" title="{{ get_single_color_name($color) }}">
-                                                        <input type="radio"
-                                                               name="color"
-                                                               value="{{ get_single_color_name($color) }}"
-                                                               @if ($cIdx == 0) checked @endif>
-                                                        <span>
-                                                            <span class="blk-lp-color-swatch" style="background: {{ $color }};"></span>
-                                                        </span>
-                                                    </label>
-                                                @endforeach
-                                            </div>
-                                        @endif
-
-                                        <div class="blk-lp-step-label">
-                                            <span>{{ translate('Quantity') }}</span>
-                                            <span>(<span id="available-quantity">{{ $totalQty }}</span> {{ translate('available') }})</span>
-                                        </div>
-                                        <div class="blk-lp-qty-row">
-                                            <div class="blk-lp-stepper aiz-plus-minus">
-                                                <button type="button" data-type="minus" data-field="quantity" onclick="stepLpQty(-1)">−</button>
-                                                <input type="number"
-                                                       id="lp-qty-input"
-                                                       name="quantity"
-                                                       class="input-number"
-                                                       value="{{ max(1, (int) $detailedProduct->min_qty) }}"
-                                                       min="{{ max(1, (int) $detailedProduct->min_qty) }}"
-                                                       max="{{ max(10, $totalQty) }}"
-                                                       lang="en">
-                                                <button type="button" data-type="plus" data-field="quantity" onclick="stepLpQty(1)">+</button>
-                                            </div>
-                                        </div>
-                                    @else
-                                        <input type="hidden" name="quantity" value="1">
-                                    @endif
-                                </form>
-
-                                <div class="blk-lp-order-actions">
-                                    <button type="button"
-                                            class="blk-lp-action-cart add-to-cart"
-                                            @if (Auth::check() || get_Setting('guest_checkout_activation') == 1) onclick="addToCart()" @else onclick="showLoginModal()" @endif>
-                                        <i class="las la-shopping-bag fs-18"></i>
-                                        <span>{{ translate('Add to Cart') }}</span>
-                                    </button>
-                                    <button type="button"
-                                            class="blk-lp-action-buy buy-now"
-                                            @if (Auth::check() || get_Setting('guest_checkout_activation') == 1) onclick="buyNow()" @else onclick="showLoginModal()" @endif>
-                                        <i class="las la-bolt fs-18"></i>
-                                        <span>{{ translate('Buy Now') }}</span>
-                                    </button>
-                                </div>
-                                <button type="button" class="btn btn-secondary btn-block rounded-0 out-of-stock d-none mb-3" disabled>
-                                    {{ translate('Out of Stock') }}
-                                </button>
-
-                                <div class="blk-lp-reassure">
-                                    <div class="blk-lp-reassure-item"><i class="las la-check-circle"></i> {{ translate('Cash on Delivery') }}</div>
-                                    <div class="blk-lp-reassure-item"><i class="las la-sync"></i> {{ translate('7-Day Exchange') }}</div>
-                                    <div class="blk-lp-reassure-item"><i class="las la-shield-alt"></i> {{ translate('Quality Checked') }}</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-    @endif
+    <!-- ACT VI: DIRECT IN-PAGE ORDER STUDIO (SINGLE / MULTIPLE / GROUP PRODUCTS) -->
+    @include('frontend.landing_page.partials.direct_checkout_studio')
 
     <!-- OPTIONAL VIDEO SLOT 3: AFTER ORDER STUDIO (CUSTOMER REELS & UNBOXING) -->
     @include('frontend.landing_page.partials.video_section', [

@@ -37,10 +37,13 @@
                 <button type="button" class="blk-voice-lang is-active" data-lang="bn-BD" onclick="blkVoice.setLang('bn-BD')">বাংলা</button>
                 <button type="button" class="blk-voice-lang" data-lang="en-US" onclick="blkVoice.setLang('en-US')">EN</button>
             </div>
-            <button type="button" class="blk-vc-icon-btn is-on" id="blk-vd-tts-btn" onclick="blkVoice.toggleSpeak()" title="Voice Audio On/Off" aria-label="Toggle Voice Audio">
+            <button type="button" class="blk-vc-icon-btn is-on" id="blk-vd-tts-btn" onclick="blkVoice.toggleMute()" title="Mute / Unmute Voice" aria-label="Mute or Unmute Voice">
                 <i class="las la-volume-up"></i>
             </button>
-            <button type="button" class="blk-vc-icon-btn" onclick="blkVoice.close()" aria-label="Close">
+            <button type="button" class="blk-vc-icon-btn" id="blk-vd-min-btn" onclick="blkVoice.minimize()" title="Minimize" aria-label="Minimize">
+                <i class="las la-minus"></i>
+            </button>
+            <button type="button" class="blk-vc-icon-btn" onclick="blkVoice.close()" title="Close" aria-label="Close">
                 <i class="las la-times"></i>
             </button>
         </div>
@@ -95,7 +98,81 @@
     <div class="blk-vc-actions" id="blk-vd-suggestions"></div>
 </aside>
 
+<!-- Minimized Active Voice Bar -->
+<div id="blk-voice-mini-bar" class="blk-vc-mini" aria-hidden="true">
+    <button type="button" class="blk-vc-mini-main" onclick="blkVoice.restore()" title="Expand Voice Concierge">
+        <span class="blk-vc-status-dot is-speaking" id="blk-vd-mini-dot"></span>
+        <span class="blk-vc-mini-text" id="blk-vd-mini-status">ভয়েস গাইড চলছে...</span>
+    </button>
+    <button type="button" class="blk-vc-mini-btn is-on" id="blk-vd-mini-mute" onclick="blkVoice.toggleMute()" title="Mute / Unmute" aria-label="Mute or Unmute">
+        <i class="las la-volume-up"></i>
+    </button>
+    <button type="button" class="blk-vc-mini-btn" onclick="blkVoice.restore()" title="Expand" aria-label="Expand">
+        <i class="las la-expand-arrows-alt"></i>
+    </button>
+    <button type="button" class="blk-vc-mini-btn" onclick="blkVoice.close()" title="Close" aria-label="Close">
+        <i class="las la-times"></i>
+    </button>
+</div>
+
 <style>
+    /* Minimized Floating Pill */
+    .blk-vc-mini {
+        position: fixed;
+        right: 22px;
+        bottom: 88px;
+        display: none;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 8px 6px 12px;
+        border-radius: 999px;
+        background: rgba(14, 13, 12, 0.96);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(212, 175, 106, 0.55);
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+        color: #f5f1e8;
+        z-index: 10061;
+        font-family: 'Hind Siliguri', var(--blk-sans, 'Jost', sans-serif);
+    }
+    .blk-vc-mini.is-visible {
+        display: inline-flex;
+    }
+    .blk-vc-mini-main {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: transparent;
+        border: 0;
+        color: #ebd096;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        padding: 2px 4px;
+    }
+    .blk-vc-mini-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.06);
+        color: #f5f1e8;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 13px;
+        transition: all 0.2s ease;
+    }
+    .blk-vc-mini-btn.is-on {
+        border-color: rgba(212, 175, 106, 0.55);
+        color: #ebd096;
+    }
+    .blk-vc-mini-btn:hover {
+        background: #b8892c;
+        border-color: #d4af6a;
+        color: #fff;
+    }
     /* Floating Trigger Pill */
     .blk-voice-fab {
         position: fixed;
@@ -713,7 +790,9 @@
         voiceOn: false,
         micGranted: false,
         lang: localStorage.getItem('blk_voice_lang') || 'bn-BD',
-        speakEnabled: true,
+        speakEnabled: localStorage.getItem('blk_voice_muted') !== '1',
+        isMinimized: localStorage.getItem('blk_voice_minimized') === '1',
+        pendingSpeakText: null,
         guideSteps: [],
         guideIndex: -1,
         spotlightEl: null,
@@ -738,6 +817,10 @@
             stepDots: document.getElementById('blk-vd-step-dots'),
             stepNav: document.getElementById('blk-vd-step-nav'),
             ttsBtn: document.getElementById('blk-vd-tts-btn'),
+            miniBar: document.getElementById('blk-voice-mini-bar'),
+            miniMute: document.getElementById('blk-vd-mini-mute'),
+            miniStatus: document.getElementById('blk-vd-mini-status'),
+            fab: document.getElementById('blk-voice-fab'),
             input: document.getElementById('blk-vd-text-input'),
             guideLabel: document.getElementById('blk-vd-guide-label'),
             cartLabel: document.getElementById('blk-vd-cart-label'),
@@ -822,6 +905,7 @@
             if (playPromise && typeof playPromise.catch === 'function') {
                 playPromise.catch(function() {
                     setSpeakingUI(false);
+                    state.pendingSpeakText = cleanText;
                     if (state.voiceOn) startListening();
                 });
             }
@@ -886,16 +970,29 @@
         document.querySelectorAll('.blk-voice-lang').forEach(btn => {
             btn.classList.toggle('is-active', btn.getAttribute('data-lang') === state.lang);
         });
+        const isUnmuted = !!state.speakEnabled;
         if (e.ttsBtn) {
-            e.ttsBtn.classList.toggle('is-on', state.voiceOn);
-            e.ttsBtn.innerHTML = state.voiceOn ? '<i class="las la-volume-up"></i>' : '<i class="las la-volume-mute"></i>';
-            e.ttsBtn.title = state.voiceOn ? (isBn() ? 'ভয়েস বন্ধ' : 'Turn voice off') : (isBn() ? 'ভয়েস চালু' : 'Turn voice on');
+            e.ttsBtn.classList.toggle('is-on', isUnmuted);
+            e.ttsBtn.innerHTML = isUnmuted ? '<i class="las la-volume-up"></i>' : '<i class="las la-volume-mute"></i>';
+            e.ttsBtn.title = isUnmuted ? (isBn() ? 'মিউট করুন' : 'Mute voice') : (isBn() ? 'আনমিউট করুন' : 'Unmute voice');
+        }
+        if (e.miniMute) {
+            e.miniMute.classList.toggle('is-on', isUnmuted);
+            e.miniMute.innerHTML = isUnmuted ? '<i class="las la-volume-up"></i>' : '<i class="las la-volume-mute"></i>';
+            e.miniMute.title = isUnmuted ? (isBn() ? 'মিউট করুন' : 'Mute voice') : (isBn() ? 'আনমিউট করুন' : 'Unmute voice');
+        }
+        if (e.miniStatus) {
+            e.miniStatus.textContent = !isUnmuted
+                ? (isBn() ? 'মিউট করা আছে' : 'Voice Muted')
+                : (state.isSpeaking
+                    ? (isBn() ? 'অ্যাসিস্ট্যান্ট বলছে...' : 'Speaking...')
+                    : (isBn() ? 'ভয়েস গাইড চলছে' : 'Voice Guide Active'));
         }
         if (e.prevTxt) e.prevTxt.textContent = isBn() ? 'আগের ধাপ' : 'Previous';
         if (e.nextTxt) e.nextTxt.textContent = isBn() ? 'পরের ধাপ' : 'Next Step';
         if (!state.isListening && !state.isSpeaking && e.status) {
             e.status.textContent = state.voiceOn
-                ? (isBn() ? 'গাইড চলছে' : 'Guide is on')
+                ? (isUnmuted ? (isBn() ? 'গাইড চলছে' : 'Guide is on') : (isBn() ? 'মিউট করা আছে' : 'Muted'))
                 : (isBn() ? 'বাংলা বা English চাপুন' : 'Tap Bangla or English');
         }
     }
@@ -963,10 +1060,72 @@
 
     function buildGuideSteps() {
         const steps = [];
+        const dcoForm = document.getElementById('blk-dco-form');
         const orderForm = document.getElementById('option-choice-form');
         const checkoutName = document.querySelector('#checkout-form input[name="name"], input[name="name"]#name');
 
-        if (orderForm) {
+        if (dcoForm) {
+            const itemsCol = document.querySelector('#lp-order-box .blk-dco-items-col') || document.getElementById('lp-order-box');
+            const nameEl = dcoForm.querySelector('input[name="name"]');
+            const phoneEl = dcoForm.querySelector('input[name="phone"]');
+            const addrEl = dcoForm.querySelector('textarea[name="address"]');
+            const deliveryEl = dcoForm.querySelector('input[name="zone_id"]')?.closest('.blk-dco-field') || dcoForm.querySelector('.blk-dco-radio-card');
+            const submitBtn = document.getElementById('blk-dco-submit') || dcoForm.querySelector('button[type="submit"]');
+
+            steps.push({
+                key: 'dco_items',
+                el: itemsCol || dcoForm,
+                bn: 'প্রথমে আপনার পছন্দের প্রোডাক্ট বা বান্ডেল এবং সাইজ সিলেক্ট করুন।',
+                en: 'First, select your preferred product or bundle and size.',
+                suggestions: [suggestion('সিলেক্ট হয়ে গেছে', 'Selection done', ['সিলেক্ট', 'হয়ে গেছে', 'done', 'next'], function() { return true; })]
+            });
+            if (nameEl) {
+                steps.push({
+                    key: 'input_name',
+                    el: nameEl,
+                    bn: 'এবার আপনার পুরো নাম লিখুন।',
+                    en: 'Now enter your full name.',
+                    suggestions: [suggestion('পরের ধাপ', 'Next', ['পরের ধাপ', 'next'], function() { return true; })]
+                });
+            }
+            if (phoneEl) {
+                steps.push({
+                    key: 'input_phone',
+                    el: phoneEl,
+                    bn: 'এবার আপনার ১১ সংখ্যার মোবাইল নম্বর লিখুন।',
+                    en: 'Now enter your 11-digit mobile number.',
+                    suggestions: [suggestion('পরের ধাপ', 'Next', ['পরের ধাপ', 'next'], function() { return true; })]
+                });
+            }
+            if (addrEl) {
+                steps.push({
+                    key: 'input_address',
+                    el: addrEl,
+                    bn: 'এবার ডেলিভারির সম্পূর্ণ ঠিকানা লিখুন।',
+                    en: 'Now enter your complete delivery address.',
+                    suggestions: [suggestion('ঠিকানা হয়ে গেছে', 'Address done', ['ঠিকানা', 'address', 'done'], function() { return true; })]
+                });
+            }
+            if (deliveryEl) {
+                steps.push({
+                    key: 'dco_delivery',
+                    el: deliveryEl,
+                    bn: 'এবার ডেলিভারি এরিয়া এবং পেমেন্ট মেথড সিলেক্ট করুন।',
+                    en: 'Now select your delivery area and payment method.',
+                    suggestions: [suggestion('পরের ধাপ', 'Next', ['পরের ধাপ', 'next'], function() { return true; })]
+                });
+            }
+            steps.push({
+                key: 'confirm_order',
+                el: submitBtn || dcoForm,
+                bn: 'সব ঠিক থাকলে এখন কনফার্ম অর্ডার বাটনে ক্লিক করুন।',
+                en: 'If everything looks good, click the Confirm Order button now.',
+                suggestions: [suggestion('অর্ডার বাটন দেখান', 'Show Confirm button', ['অর্ডার', 'order', 'confirm'], function() {
+                    if (submitBtn) highlightElement(submitBtn);
+                    return false;
+                })]
+            });
+        } else if (orderForm) {
             const sizes = variantRadios('#option-choice-form input[name^="attribute_id_"]');
             const colors = variantRadios('#option-choice-form input[name="color"]');
             const sizeGroup = sizes[0] ? sizes[0].closest('.blk-lp-variant-group, .row, .aiz-radio-inline') : null;
@@ -975,6 +1134,7 @@
 
             if (sizes.length) {
                 steps.push({
+                    key: 'prod_size',
                     el: sizeGroup || sizes[0],
                     bn: 'প্রোডাক্টটি পছন্দ হলে প্রথমে সাইজ সিলেক্ট করুন।',
                     en: 'If you like this product, first select your size.',
@@ -989,6 +1149,7 @@
 
             if (colors.length) {
                 steps.push({
+                    key: 'prod_color',
                     el: colorGroup || colors[0],
                     bn: 'এবার কালার সিলেক্ট করুন।',
                     en: 'Now select your color.',
@@ -1002,6 +1163,7 @@
             }
 
             steps.push({
+                key: 'prod_cart',
                 el: addBtn || orderForm,
                 bn: 'এখন কার্টে অ্যাড করুন।',
                 en: 'Now add it to your cart.',
@@ -1019,6 +1181,7 @@
             });
 
             steps.push({
+                key: 'go_checkout',
                 el: addBtn || orderForm,
                 bn: 'এখন চেকআউটে গিয়ে ঠিকানা ফিলআপ করুন।',
                 en: 'Now go to checkout and fill in your address.',
@@ -1034,13 +1197,15 @@
             const addrEl = document.querySelector('#checkout-form textarea[name="address"], textarea[name="address"]#address');
             const submitBtn = orderButton();
             steps.push({
+                key: 'input_name',
                 el: checkoutName,
-                bn: 'আপনার নাম লিখুন। লেখা হয়ে গেলে পরের ধাপ চাপুন।',
-                en: 'Type your name. When it is done, tap the next suggestion.',
+                bn: 'আপনার নাম লিখুন। লেখা হয়ে গেলে আমি পরের ধাপ বলব।',
+                en: 'Type your name and I will guide you to the next step.',
                 suggestions: [suggestion('পরের ধাপ', 'Next', ['পরের ধাপ', 'next'], function() { return true; })]
             });
             if (phoneEl) {
                 steps.push({
+                    key: 'input_phone',
                     el: phoneEl,
                     bn: 'এবার ফোন নম্বর লিখুন।',
                     en: 'Now type your phone number.',
@@ -1049,6 +1214,7 @@
             }
             if (addrEl) {
                 steps.push({
+                    key: 'input_address',
                     el: addrEl,
                     bn: 'ঠিকানা ফিলআপ করুন।',
                     en: 'Fill in your delivery address.',
@@ -1056,6 +1222,7 @@
                 });
             }
             steps.push({
+                key: 'confirm_order',
                 el: submitBtn || checkoutName,
                 bn: 'সব ঠিক থাকলে অর্ডার বাটন প্রেস করুন।',
                 en: 'If everything is correct, press the order button.',
@@ -1066,6 +1233,7 @@
             });
         } else {
             steps.push({
+                key: 'browse',
                 el: document.querySelector('.blk-home, .product-box, main') || document.body,
                 bn: 'পছন্দের প্রোডাক্ট খুলুন। তারপর আমি সাইজ, কালার, কার্ট, ঠিকানা আর অর্ডার পর্যন্ত গাইড করব।',
                 en: 'Open the product you like. Then I will guide you through size, color, cart, address, and order.',
@@ -1074,6 +1242,87 @@
         }
 
         return steps;
+    }
+
+    function autoAdvanceIfCurrent(stepKey) {
+        if (!state.voiceOn || !state.guideSteps.length) return;
+        const current = state.guideSteps[state.guideIndex];
+        if (!current || current.key !== stepKey) return;
+        if (state.guideIndex < state.guideSteps.length - 1) {
+            state.pendingSpeakText = null;
+            setTimeout(function() {
+                if (state.voiceOn && state.guideSteps[state.guideIndex] && state.guideSteps[state.guideIndex].key === stepKey) {
+                    showGuideStep(state.guideIndex + 1);
+                }
+            }, 350);
+        }
+    }
+
+    let watchersBound = false;
+    function attachAutoAdvanceWatchers() {
+        if (watchersBound) return;
+        watchersBound = true;
+
+        // Product page: Size, Color, Add to Cart
+        document.addEventListener('change', function(ev) {
+            const t = ev.target;
+            if (!t || !state.voiceOn) return;
+            if (t.matches('#option-choice-form input[name^="attribute_id_"]')) {
+                autoAdvanceIfCurrent('prod_size');
+            } else if (t.matches('#option-choice-form input[name="color"]')) {
+                autoAdvanceIfCurrent('prod_color');
+            } else if (t.matches('#lp-order-box .blk-dco-prod-chk, #lp-order-box .blk-dco-variant-select, #lp-order-box .blk-dco-bundle-chk, #lp-order-box .blk-dco-slot-prod, #lp-order-box .blk-dco-slot-var')) {
+                autoAdvanceIfCurrent('dco_items');
+            } else if (t.matches('#blk-dco-form input[name="zone_id"], #blk-dco-form input[name="payment_option"]')) {
+                autoAdvanceIfCurrent('dco_delivery');
+            }
+        });
+
+        document.addEventListener('click', function(ev) {
+            if (!state.voiceOn) return;
+            const cartBtn = ev.target.closest('.add-to-cart, .bundle-action-trigger[data-action="add_to_cart"]');
+            if (cartBtn) {
+                autoAdvanceIfCurrent('prod_cart');
+            }
+        });
+
+        // Name / Phone / Address inputs on Landing Page & Checkout Page
+        let typingTimer = null;
+        document.addEventListener('input', function(ev) {
+            const t = ev.target;
+            if (!t || !state.voiceOn) return;
+            const val = (t.value || '').trim();
+            if (t.matches('#blk-dco-form input[name="phone"], #checkout-form input[name="phone"], input[name="phone"]#phone')) {
+                const digits = val.replace(/\D/g, '');
+                if (digits.length >= 11) {
+                    autoAdvanceIfCurrent('input_phone');
+                }
+            } else if (t.matches('#blk-dco-form input[name="name"], #checkout-form input[name="name"], input[name="name"]#name')) {
+                clearTimeout(typingTimer);
+                if (val.length >= 3) {
+                    typingTimer = setTimeout(function() { autoAdvanceIfCurrent('input_name'); }, 1400);
+                }
+            } else if (t.matches('#blk-dco-form textarea[name="address"], #checkout-form textarea[name="address"], textarea[name="address"]#address')) {
+                clearTimeout(typingTimer);
+                if (val.length >= 8) {
+                    typingTimer = setTimeout(function() { autoAdvanceIfCurrent('input_address'); }, 1800);
+                }
+            }
+        });
+
+        document.addEventListener('blur', function(ev) {
+            const t = ev.target;
+            if (!t || !state.voiceOn) return;
+            const val = (t.value || '').trim();
+            if (!val) return;
+            if (t.matches('#blk-dco-form input[name="name"], #checkout-form input[name="name"], input[name="name"]#name')) {
+                autoAdvanceIfCurrent('input_name');
+            } else if (t.matches('#blk-dco-form input[name="phone"], #checkout-form input[name="phone"], input[name="phone"]#phone')) {
+                if (val.replace(/\D/g, '').length >= 10) autoAdvanceIfCurrent('input_phone');
+            } else if (t.matches('#blk-dco-form textarea[name="address"], #checkout-form textarea[name="address"], textarea[name="address"]#address')) {
+                autoAdvanceIfCurrent('input_address');
+            }
+        }, true);
     }
 
     function renderSuggestions(step) {
@@ -1155,7 +1404,26 @@
         reply('মাইক পারমিশন চাওয়া যায়নি। বাংলা বা English আবার চাপুন।', 'Microphone permission could not be requested. Tap Bangla or English again.');
     }
 
-    function enableVoiceAndGuide() {
+    function enableVoiceAndGuide(autoResume) {
+        const activate = function() {
+            state.micGranted = true;
+            state.voiceOn = true;
+            localStorage.setItem('blk_voice_active', '1');
+            if (state.isMinimized) {
+                window.blkVoice.minimize();
+            } else {
+                window.blkVoice.open();
+            }
+            syncUI();
+            state.guideSteps = buildGuideSteps();
+            const index = state.guideIndex < 0 ? 0 : state.guideIndex;
+            showGuideStep(index);
+        };
+
+        if (autoResume) {
+            activate();
+            return;
+        }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             permissionMessage({ name: 'unsupported' });
             return;
@@ -1163,20 +1431,18 @@
         const ask = navigator.mediaDevices.getUserMedia({ audio: true });
         ask.then(function(stream) {
             stream.getTracks().forEach(function(track) { track.stop(); });
-            state.micGranted = true;
-            state.voiceOn = true;
-            state.speakEnabled = true;
-            window.blkVoice.open();
-            syncUI();
-            state.guideSteps = buildGuideSteps();
-            const index = state.guideIndex < 0 ? 0 : state.guideIndex;
-            showGuideStep(index);
+            activate();
         }).catch(permissionMessage);
     }
 
-    function disableVoice() {
+    function disableVoice(clearPersist) {
         state.voiceOn = false;
-        state.speakEnabled = false;
+        state.pendingSpeakText = null;
+        if (clearPersist) {
+            localStorage.setItem('blk_voice_active', '0');
+            localStorage.setItem('blk_voice_minimized', '0');
+            state.isMinimized = false;
+        }
         stopListening();
         stopSpeaking();
         syncUI();
@@ -1253,6 +1519,13 @@
             const searchModal = document.getElementById('searchModal');
             if (searchModal && searchModal.style.display === 'block') searchModal.style.display = 'none';
             syncUI();
+            state.isMinimized = false;
+            localStorage.setItem('blk_voice_minimized', '0');
+            if (e.miniBar) {
+                e.miniBar.classList.remove('is-visible');
+                e.miniBar.setAttribute('aria-hidden', 'true');
+            }
+            if (e.fab) e.fab.style.display = '';
             e.modal.classList.add('is-open');
             e.modal.setAttribute('aria-hidden', 'false');
             if (!state.guideSteps.length) {
@@ -1260,25 +1533,54 @@
                 renderSuggestions(state.guideSteps[0] || { suggestions: [] });
             }
         },
+        minimize: function() {
+            const e = els();
+            state.isMinimized = true;
+            localStorage.setItem('blk_voice_minimized', '1');
+            if (e.modal) {
+                e.modal.classList.remove('is-open');
+                e.modal.setAttribute('aria-hidden', 'true');
+            }
+            if (e.miniBar) {
+                e.miniBar.classList.add('is-visible');
+                e.miniBar.setAttribute('aria-hidden', 'false');
+            }
+            if (e.fab) e.fab.style.display = 'none';
+            syncUI();
+        },
+        restore: function() {
+            this.open();
+        },
         togglePanel: function() {
             const e = els();
-            if (e.modal && e.modal.classList.contains('is-open')) this.close();
-            else this.open();
+            if (e.modal && e.modal.classList.contains('is-open')) {
+                this.minimize();
+            } else {
+                this.open();
+                if (!state.voiceOn) {
+                    enableVoiceAndGuide(false);
+                }
+            }
         },
         openAndListen: function() {
             this.open();
             enableVoiceAndGuide();
         },
         close: function() {
-            disableVoice();
+            disableVoice(true);
             clearSpotlight();
             const e = els();
+            if (e.miniBar) {
+                e.miniBar.classList.remove('is-visible');
+                e.miniBar.setAttribute('aria-hidden', 'true');
+            }
+            if (e.fab) e.fab.style.display = '';
             if (!e.modal) return;
             e.modal.classList.remove('is-open');
             e.modal.setAttribute('aria-hidden', 'true');
         },
         toggleListen: function() {
-            if (state.voiceOn) disableVoice();
+            if (state.voiceOn) disableVoice(true);
             else enableVoiceAndGuide();
         },
         setLang: function(langCode) {
@@ -1287,9 +1589,21 @@
             syncUI();
             enableVoiceAndGuide();
         },
+        toggleMute: function() {
+            state.speakEnabled = !state.speakEnabled;
+            localStorage.setItem('blk_voice_muted', state.speakEnabled ? '0' : '1');
+            if (!state.speakEnabled) {
+                state.pendingSpeakText = null;
+                stopSpeaking();
+            } else if (state.voiceOn) {
+                const e = els();
+                const currentMsg = e.replyText ? e.replyText.textContent.trim() : '';
+                if (currentMsg) speak(currentMsg);
+            }
+            syncUI();
+        },
         toggleSpeak: function() {
-            if (state.voiceOn) disableVoice();
-            else enableVoiceAndGuide();
+            this.toggleMute();
         },
         startOrderGuide: function() {
             this.open();
@@ -1307,11 +1621,31 @@
     };
 
 
-    document.addEventListener('DOMContentLoaded', syncUI);
+    document.addEventListener('DOMContentLoaded', function() {
+        syncUI();
+        attachAutoAdvanceWatchers();
+        if (localStorage.getItem('blk_voice_active') === '1') {
+            setTimeout(function() {
+                enableVoiceAndGuide(true);
+            }, 350);
+        }
+    });
+
+    // Unlock pending autoplay audio on first user interaction anywhere on the page
+    ['pointerdown', 'click', 'keydown'].forEach(function(evtName) {
+        document.addEventListener(evtName, function() {
+            if (state.voiceOn && state.speakEnabled && state.pendingSpeakText) {
+                const pending = state.pendingSpeakText;
+                state.pendingSpeakText = null;
+                speak(pending);
+            }
+        }, { passive: true });
+    });
+
     document.addEventListener('keydown', function(ev) {
         if (ev.key === 'Escape') {
             const e = els();
-            if (e.modal && e.modal.classList.contains('is-open')) window.blkVoice.close();
+            if (e.modal && e.modal.classList.contains('is-open')) window.blkVoice.minimize();
         }
     });
 })();

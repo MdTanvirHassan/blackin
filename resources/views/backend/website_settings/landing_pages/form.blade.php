@@ -3,12 +3,15 @@
 @section('content')
 @php
     $isEdit = $landing_page->exists;
-    $highlights = $landing_page->highlights_json ?: [
+    $rawHighlights = is_string($landing_page->highlights_json) ? json_decode($landing_page->highlights_json, true) : $landing_page->highlights_json;
+    $highlights = (is_array($rawHighlights) && count($rawHighlights) > 0) ? $rawHighlights : [
         ['title' => '', 'description' => ''],
         ['title' => '', 'description' => ''],
     ];
-    $videos = is_array($landing_page->videos_json) ? $landing_page->videos_json : [];
-    $reviews = $landing_page->reviews_json ?: [
+    $rawVideos = is_string($landing_page->videos_json) ? json_decode($landing_page->videos_json, true) : $landing_page->videos_json;
+    $videos = is_array($rawVideos) ? $rawVideos : [];
+    $rawReviews = is_string($landing_page->reviews_json) ? json_decode($landing_page->reviews_json, true) : $landing_page->reviews_json;
+    $reviews = (is_array($rawReviews) && count($rawReviews) > 0) ? $rawReviews : [
         ['name' => '', 'rating' => 5, 'comment' => ''],
     ];
 @endphp
@@ -244,17 +247,32 @@
                     <h5 class="mb-0 h6">{{ translate('Product & Publish') }}</h5>
                 </div>
                 <div class="card-body">
+                    @php
+                        $selectedProductIds = old('product_ids', $landing_page->resolvedProductIds());
+                        $selectedGroupIds = old('group_product_ids', $landing_page->resolvedGroupProductIds());
+                    @endphp
                     <div class="form-group">
-                        <label>{{ translate('Link Featured Product (for Direct Order)') }}</label>
-                        <select name="product_id" class="form-control aiz-selectpicker" data-live-search="true">
-                            <option value="">{{ translate('None (Campaign Info Only)') }}</option>
+                        <label>{{ translate('Products (Single or Multiple)') }}</label>
+                        <select name="product_ids[]" class="form-control aiz-selectpicker" data-live-search="true" multiple data-actions-box="true" data-selected-text-format="count > 2" title="{{ translate('Select one or more products...') }}">
                             @foreach ($products as $prod)
-                                <option value="{{ $prod->id }}" {{ (string) old('product_id', $landing_page->product_id) === (string) $prod->id ? 'selected' : '' }}>
+                                <option value="{{ $prod->id }}" {{ in_array((int) $prod->id, array_map('intval', (array) $selectedProductIds), true) ? 'selected' : '' }}>
                                     {{ $prod->name }} ({{ single_price($prod->unit_price) }})
                                 </option>
                             @endforeach
                         </select>
-                        <small class="text-muted">{{ translate('Visitors can pick size/color and Add to Cart or Buy Now right on the landing page.') }}</small>
+                        <small class="text-muted">{{ translate('Select 1 product for single-product mode, or multiple products so visitors can pick and order directly on the landing page.') }}</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label>{{ translate('Group Products / Bundles (Single or Multiple)') }}</label>
+                        <select name="group_product_ids[]" class="form-control aiz-selectpicker" data-live-search="true" multiple data-actions-box="true" data-selected-text-format="count > 2" title="{{ translate('Select one or more bundles...') }}">
+                            @foreach ($groupProducts ?? [] as $gp)
+                                <option value="{{ $gp->id }}" {{ in_array((int) $gp->id, array_map('intval', (array) $selectedGroupIds), true) ? 'selected' : '' }}>
+                                    {{ $gp->name }} @if($gp->bundle_price) ({{ single_price($gp->bundle_price) }}) @endif
+                                </option>
+                            @endforeach
+                        </select>
+                        <small class="text-muted">{{ translate('Can be used alone or combined with regular products above.') }}</small>
                     </div>
 
                     <div class="form-group d-flex align-items-center justify-content-between pt-2 border-top">

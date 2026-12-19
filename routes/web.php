@@ -514,6 +514,7 @@ Route::controller(BlogController::class)->group(function () {
 
 Route::get('/voice-assistant/tts', [\App\Http\Controllers\VoiceTtsController::class, 'speak'])->name('voice.tts');
 Route::get('/landing/{slug}', [\App\Http\Controllers\LandingPageController::class, 'show'])->name('landing_pages.show');
+Route::post('/landing/{slug}/direct-order', [\App\Http\Controllers\LandingPageController::class, 'directOrder'])->name('landing_pages.direct_order');
 
 Route::controller(PageController::class)->group(function () {
     //mobile app balnk page for webview

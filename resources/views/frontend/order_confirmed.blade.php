@@ -92,6 +92,13 @@
                         </svg>
                         <h1 class="mb-2 fs-28 fw-500 text-success">{{ translate('Thank You for Your Order!')}}</h1>
                         <p class="fs-13 text-soft-dark">{{  translate('A copy or your order summary has been sent to') }} <strong>{{ $shipping_address['email'] ?? ($first_order->user->email ?? ($combined_order->user->email ?? '')) }}</strong></p>
+                        @if($first_order && $first_order->code)
+                            <div class="mt-3">
+                                <a href="{{ route('orders.track', ['order_code' => $first_order->code]) }}" class="btn btn-primary rounded-0 px-4 fw-600">
+                                    <i class="las la-shipping-fast mr-1"></i> {{ translate('Track Order') }} ({{ $first_order->code }})
+                                </a>
+                            </div>
+                        @endif
                     </div>
                     <!-- Order Summary -->
                     <div class="mb-4 bg-white p-4 border">

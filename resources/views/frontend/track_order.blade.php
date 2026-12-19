@@ -175,7 +175,7 @@
                             </div>
                             <div class="form-box-content p-3">
                                 <div class="form-group">
-                                    <input type="text" class="form-control rounded-0 mb-3" placeholder="{{ translate('Order Code')}}" name="order_code" required>
+                                    <input type="text" class="form-control rounded-0 mb-3" placeholder="{{ translate('Order Code')}}" name="order_code" value="{{ request('order_code') }}" required>
                                 </div>
                                 <div class="text-right">
                                     <button type="submit" class="btn btn-primary rounded-0 w-150px">{{ translate('Track Order')}}</button>
