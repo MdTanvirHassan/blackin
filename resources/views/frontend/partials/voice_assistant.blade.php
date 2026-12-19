@@ -173,6 +173,20 @@
         border-color: #d4af6a;
         color: #fff;
     }
+    @media (max-width: 767px) {
+        .blk-vc-mini {
+            right: 12px;
+            bottom: 72px;
+            max-width: calc(100vw - 24px);
+            padding: 5px 7px 5px 10px;
+        }
+        .blk-vc-mini-text {
+            max-width: 155px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
     /* Floating Trigger Pill */
     .blk-voice-fab {
         position: fixed;
@@ -906,7 +920,6 @@
                 playPromise.catch(function() {
                     setSpeakingUI(false);
                     state.pendingSpeakText = cleanText;
-                    if (state.voiceOn) startListening();
                 });
             }
         } catch (err) {
@@ -982,11 +995,14 @@
             e.miniMute.title = isUnmuted ? (isBn() ? 'মিউট করুন' : 'Mute voice') : (isBn() ? 'আনমিউট করুন' : 'Unmute voice');
         }
         if (e.miniStatus) {
+            const stepPrefix = (state.guideSteps.length > 1 && state.guideIndex >= 0)
+                ? ((isBn() ? 'ধাপ ' : 'Step ') + (state.guideIndex + 1) + '/' + state.guideSteps.length + ' · ')
+                : '';
             e.miniStatus.textContent = !isUnmuted
                 ? (isBn() ? 'মিউট করা আছে' : 'Voice Muted')
                 : (state.isSpeaking
-                    ? (isBn() ? 'অ্যাসিস্ট্যান্ট বলছে...' : 'Speaking...')
-                    : (isBn() ? 'ভয়েস গাইড চলছে' : 'Voice Guide Active'));
+                    ? stepPrefix + (isBn() ? 'বলছে...' : 'Speaking...')
+                    : stepPrefix + (isBn() ? 'গাইড চলছে' : 'Guide Active'));
         }
         if (e.prevTxt) e.prevTxt.textContent = isBn() ? 'আগের ধাপ' : 'Previous';
         if (e.nextTxt) e.nextTxt.textContent = isBn() ? 'পরের ধাপ' : 'Next Step';
@@ -1533,14 +1549,16 @@
                 };
                 rec.onerror = function(event) {
                     setListeningUI(false);
+                    // Never turn off state.voiceOn or overwrite the active guide step on mic error
                     if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-                        permissionMessage({ name: 'NotAllowedError' });
+                        state.micGranted = false;
+                        stopListening();
                     }
                 };
                 rec.onend = function() {
                     setListeningUI(false, isBn() ? 'গাইড চলছে' : 'Guide is on');
                     if (finalTranscript.trim()) handleHeard(finalTranscript.trim());
-                    else if (state.voiceOn && !state.isSpeaking) startListening();
+                    else if (state.voiceOn && state.micGranted && !state.isSpeaking) startListening();
                 };
                 state.recognition = rec;
                 rec.start();
